@@ -1356,3 +1356,13 @@ details[open] summary > svg {
     display: flex;
   }
 }
+
+.transitions {margin-top: 20px; border-top: 1px solid var(--line); padding-top: 16px; break-inside: avoid}
+.transitions h3 {font-size: 15px; margin: 0 0 6px}
+.transitions table {font-size: 13px; font-variant-numeric: tabular-nums; border-collapse: collapse; width: 100%; margin-top: 12px}
+.transitions td,.transitions th {text-align: center; padding: 7px 4px; border-bottom: 1px solid var(--line)}
+.transitions th:first-child {text-align: left}
+.transitions caption {caption-side: bottom; color: var(--muted); font-size: 12px; text-align: left; padding: 8px 0}
+.transitions .better {background: #e2f6ef; color: #145849; font-weight: 650}
+.transitions .worse {background: #ffecec; color: #9d3635; font-weight: 650}
+@media(max-width:480px){.transitions table{font-size: 11px}}

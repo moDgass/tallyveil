@@ -206,3 +206,29 @@ function reportCSV(run) {
     }),
   ])
 }
+
+// Track transitions through the pass threshold separately from any score movement.
+function transition(row) {
+  const {oldScore, newScore} = result(row)
+  if (oldScore === 2 && newScore < 2) return 'Lost pass'
+  if (oldScore < 2 && newScore === 2) return 'Gained pass'
+  return 'No crossing'
+}
+
+function breakdown(rows) {
+  if (!rows.every(reviewed)) throw Error('Score all pairs before calculating changes.')
+  const counts = levels.map(() => [0, 0, 0])
+  let gained = 0, lost = 0
+  for (const row of rows) {
+    const {oldScore, newScore} = result(row)
+    counts[oldScore][newScore]++
+    if (transition(row) === 'Gained pass') gained++
+    if (transition(row) === 'Lost pass') lost++
+  }
+  return {counts, gained, lost, size: rows.length,
+          delta: rows.length ? 100 * (gained-lost) / rows.length : null}
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {breakdown, transition, parseCSV, csvFile, reportCSV, evaluation, examples}
+}

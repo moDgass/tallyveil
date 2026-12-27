@@ -23,3 +23,9 @@ The app works with answers you supply. It doesn't call a model or upload reviews
 
 Open `index.html` in a current browser or run a local static server in this directory. The app uses plain HTML, CSS and JavaScript. Inter is bundled under the [SIL Open Font License](fonts/inter-LICENSE.txt).
 
+## Reading a result
+
+The transition table shows every score change, with the original score on each row and the revised score in each column. A shift from Fail to Partial improves an answer without changing the pass rate. **Gained pass** and **Lost pass** isolate crossings of the pass threshold. The change in percentage points uses unrounded counts. When pairs are flagged, the report also shows how the result changes if those pairs are excluded.
+
+The sample is for trying the workflow. Generalizing to a deployment requires representative questions and a consistent scoring rubric. Run the offline tests with `node --test` on Node 22+.
+

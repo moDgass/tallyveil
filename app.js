@@ -283,6 +283,23 @@ function advance(skip = false) {
   if (skip) go((active.current + 1) % active.rows.length)
 }
 
+function transitions(rows) {
+  const all = breakdown(rows)
+  const clean = breakdown(rows.filter(row => !row.flagged))
+  const pointChange = n => (n > 0 ? '+' : '') + n.toFixed(1) + ' pp'
+  const sensitivity = all.size === clean.size ? '' :
+    clean.size ? ' Without flagged pairs, the change is ' + pointChange(clean.delta) + ' across ' + clean.size + ' pairs.' :
+    ' All pairs are flagged.'
+  return `<div class="transitions">
+    <h3>Where scores moved</h3>
+    <p>${all.gained} gained a pass · ${all.lost} lost a pass · ${pointChange(all.delta)} overall.${sensitivity}</p>
+    <table><caption>Counts by old and new score · pp means percentage points</caption>
+      <thead><tr><th scope="col">Old ↓ / New →</th>${levels.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead>
+      <tbody>${all.counts.map((counts,i)=>`<tr><th scope="row">${levels[i]}</th>${counts.map((n,j)=>
+        `<td class="${n && j!==i ? (j>i?'better':'worse'):''}">${n}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`
+}
+
 function report() {
   const rows = active.rows,
     stats = outcomes.map((label) => rows.filter((r) => result(r).outcome === label).length)
@@ -292,6 +309,7 @@ function report() {
     .filter(
       ({ row }) =>
         reportFilter === 'All' ||
+          transition(row) === reportFilter ||
         (reportFilter === 'Flagged' ? row.flagged : result(row).outcome === reportFilter),
     )
   const flagged = rows.filter((row) => row.flagged).length
@@ -310,9 +328,10 @@ function report() {
       <div class="chart">${[2, 1, 0].map((i) => `<span class="${outcomes[i]}" style="width:${(100 * stats[i]) / rows.length}%"></span>`).join('')}</div>
       <div class="passrate">Pass rate <strong>Old ${pass('oldScore')}%</strong>${icon('arrow', 16)}<strong>New ${pass('newScore')}%</strong></div>
       <p>Change compares scores from Fail to Partial to Pass. Only Pass counts toward the pass rate.</p>
+      ${transitions(rows)}
     </section>
     <div class="flex report-heading"><h2>Pair breakdown</h2>
-      <select aria-label="Filter results" id="results-filter">${['All', 'Improved', 'Unchanged', 'Regressed', 'Flagged'].map((label) => `<option value="${label}" ${reportFilter === label ? 'selected' : ''}>${label === 'All' ? 'All pairs' : label}</option>`).join('')}</select>
+      <select aria-label="Filter results" id="results-filter">${['All', 'Improved', 'Unchanged', 'Regressed', 'Gained pass', 'Lost pass', 'Flagged'].map((label) => `<option value="${label}" ${reportFilter === label ? 'selected' : ''}>${label === 'All' ? 'All pairs' : label}</option>`).join('')}</select>
     </div>
     <div class="report-list">
       ${
