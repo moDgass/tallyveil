@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Tandem — Blind response review</title>
+    <meta name="description" content="Compare two chatbot answers without seeing their version labels. Score the sample pairs, try your own CSV and see where a prompt change helped or hurt." />
+    <link rel="icon" href="./tandem.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./data.js"></script>
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to review</a>
+    <header id="top"></header>
+    <div id="storage-warning" role="alert" hidden></div>
+    <div class="layout">
+      <aside id="queue" aria-label="Review queue"></aside>
+      <main id="main" tabindex="-1"></main>
+    </div>
+    <dialog aria-labelledby="dialog-heading" id="modal"></dialog>
+    <div id="toast" role="status"></div>
+    <noscript>Enable JavaScript to compare responses locally in Tandem.</noscript>
+  </body>
+</html>

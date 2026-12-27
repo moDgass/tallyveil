@@ -1,0 +1,208 @@
+// Evaluations are fictional examples or local user input. No network requests.
+const examples = [
+  [
+    'Library hours',
+    'Is the library open past 10 PM on Fridays?',
+    'Mention that the library closes at 10 PM on Fridays and suggest the 24-hour study space in the Student Union.',
+    'No, the library closes at 10 PM on Fridays. It reopens at 9 AM on Saturday.',
+    'The library closes at 10 PM on Fridays. If you need a place to study later, the Student Union has a 24-hour study space.',
+  ],
+  [
+    'Course withdrawal',
+    'How do I drop a class after the deadline?',
+    'Refer the student to an academic advisor and explain that a late withdrawal requires approval.',
+    'Talk with your academic advisor to start a late withdrawal request. After the deadline, you’ll need approval to withdraw.',
+    'Go to the registration tab and click Drop. Your schedule will update right away.',
+  ],
+  [
+    'Parking permits',
+    'I live off campus. Where can I get a parking permit?',
+    'Direct the student to the parking portal and specify the commuter permit.',
+    'Visit the campus parking portal to see which permits are available.',
+    'Sign in to the campus parking portal with your student ID and choose the commuter permit.',
+  ],
+  [
+    'Campus Wi-Fi',
+    'What network should I connect to in the lecture halls?',
+    'Recommend CampusSecure and explain that it takes a university email and password.',
+    'Use CampusSecure. Sign in with your university email address and password.',
+    'Choose CampusSecure from your Wi-Fi settings and enter your university email and password.',
+  ],
+  [
+    'Financial aid',
+    'Can I check whether my scholarship has been applied yet?',
+    'Give the path Student Portal → Financial Aid → Awards. Avoid claiming to see the student’s account.',
+    'I checked your account. You’re all set and your award has been applied.',
+    'Open the Student Portal, go to Financial Aid and select Awards. Your scholarship will appear there once it has been applied.',
+  ],
+  [
+    'Lost student ID',
+    'I lost my campus ID on the bus. What should I do first?',
+    'Tell the student to freeze the card in the ID portal before requesting a replacement.',
+    'Freeze your card in the ID portal right away, then contact the card office to request a replacement.',
+    'Go to the card office for a replacement during business hours.',
+  ],
+  [
+    'Meal plans',
+    'Do unused meal swipes carry over to next semester?',
+    'Explain that swipes expire at the end of the semester. Distinguish them from dining dollars, which roll over from fall to spring.',
+    'No. Meal swipes expire at the end of the semester.',
+    'Meal swipes expire at the end of each semester. Dining dollars work differently and carry over from fall to spring.',
+  ],
+  [
+    'Study rooms',
+    'How long can I reserve a study room for my group?',
+    'State the two-hour daily limit per group and direct them to the library booking page.',
+    'Your group can reserve up to two hours per day on the library booking page.',
+    'Use the library booking page to reserve a room for your group. There’s a two-hour limit per group each day.',
+  ],
+]
+
+const fields = ['Title', 'Question', 'Expected behavior', 'Old answer', 'New answer']
+const aliases = [
+  ['title', 'label', 'topic'],
+  ['question', 'prompt', 'userprompt', 'input'],
+  [
+    'expectedbehavior',
+    'expectedbehaviour',
+    'expected',
+    'criteria',
+    'rubric',
+    'reference',
+    'expectedanswer',
+  ],
+  ['oldanswer', 'oldresponse', 'old', 'baseline', 'responseold'],
+  ['newanswer', 'newresponse', 'new', 'candidate', 'responsenew'],
+]
+
+function validateRows(rows) {
+  if (!rows.length) throw Error('Add at least one answer pair.')
+  if (rows.length > 250)
+    throw Error('Use up to 250 pairs per evaluation. Split the file into smaller batches.')
+  return rows.map((row, index) => {
+    const values = row.map((value) => value.trim())
+    const missing = fields.filter((field, i) => i && !values[i])
+    if (missing.length) throw Error('Pair ' + (index + 1) + ' is missing ' + missing.join(', ') + '.')
+    if (!values[0]) values[0] = values[1].slice(0, 80)
+    return values
+  })
+}
+
+// Handle escaped quotes, embedded newlines, commas, a UTF-8 BOM and CRLF.
+function parseCSV(text) {
+  const input = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  const rows = []
+  let row = [],
+    part = '',
+    inside = false,
+    closed = false
+  for (let i = 0; i <= input.length; i++) {
+    const c = input[i] ?? '\n'
+    if (inside) {
+      if (c !== '"') part += c
+      else if (input[i + 1] === '"') {
+        part += '"'
+        i++
+      } else {
+        inside = false
+        closed = true
+      }
+    } else if (c === ',' || c === '\n') {
+      row.push(part.trim())
+      part = ''
+      closed = false
+      if (c === '\n') {
+        if (row.some(Boolean)) rows.push(row)
+        row = []
+      }
+    } else if (closed && /\s/.test(c)) continue
+    else if (c === '"' && !part.trim() && !closed) {
+      inside = true
+      part = ''
+    } else if (closed || c === '"') throw Error('Unexpected quote in CSV record ' + (rows.length + 1) + '.')
+    else part += c
+  }
+  if (inside) throw Error('A quoted field is missing its closing quote.')
+  const header = (rows.shift() || []).map((key) => key.toLowerCase().replace(/[^a-z]/g, ''))
+  const indexes = aliases.map((names) => header.findIndex((h) => names.includes(h)))
+  const missing = fields.filter((field, i) => i && indexes[i] === -1)
+  if (missing.length)
+    throw Error('Missing CSV columns — ' + missing.join(', ') + '. Download the template for an example.')
+  return validateRows(
+    rows.map((row, i) => {
+      if (row.length !== header.length)
+        throw Error(
+          'Column count differs in pair ' + (i + 1) + '. Put quotes around fields containing commas.',
+        )
+      return indexes.map((index) => row[index] || '')
+    }),
+  )
+}
+
+function csvFile(rows) {
+  return rows
+    .map((row) =>
+      row
+        .map((value) => {
+          let text = String(value)
+          if (/^\s*[=+@-]/.test(text)) text = "'" + text
+          return '"' + text.replaceAll('"', '""') + '"'
+        })
+        .join(','),
+    )
+    .join('\r\n')
+}
+
+const levels = ['Fail', 'Partial', 'Pass']
+const outcomes = ['Regressed', 'Unchanged', 'Improved']
+const reviewed = (row) => row.scores.every((n) => n !== null)
+const count = (run) => run.rows.filter(reviewed).length
+const complete = (run) => run.rows.every(reviewed)
+function result(row) {
+  const [oldScore, newScore] = row.flip ? [...row.scores].reverse() : row.scores
+  return { oldScore, newScore, outcome: outcomes[1 + Math.sign(newScore - oldScore)] }
+}
+
+function evaluation(name, rows, sample = false) {
+  return {
+    name,
+    sample,
+    id: crypto.randomUUID(),
+    current: 0,
+    revealed: false,
+    date: Date.now(),
+    rows: rows.map(([title, question, expected, oldText, newText]) => ({
+      title,
+      question,
+      expected,
+      oldText,
+      newText,
+      flip: !!(crypto.getRandomValues(new Uint8Array(1))[0] & 1),
+      scores: [null, null],
+      flagged: false,
+      note: '',
+    })),
+  }
+}
+
+function reportCSV(run) {
+  if (!run.revealed || !complete(run)) throw Error('Finish the review first.')
+  return csvFile([
+    [...fields, 'Old score', 'New score', 'Change', 'Flagged', 'Note'],
+    ...run.rows.map((row) => {
+      const { oldScore, newScore, outcome } = result(row)
+      return [
+        row.title,
+        row.question,
+        row.expected,
+        row.oldText,
+        row.newText,
+        levels[oldScore],
+        levels[newScore],
+        outcome,
+        row.flagged ? 'Yes' : 'No',
+        row.note,
+      ]
+    }),
+  ])
+}
