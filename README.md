@@ -7,9 +7,14 @@ Did a prompt change improve your chatbot’s answers? TallyVeil shuffles the old
 ## Run a review
 
 1. Try the eight fictional campus help desk questions, or choose **New evaluation** to import a CSV or enter your own pairs.
-2. Read the expected behavior. Score each answer **Fail**, **Partial** or **Pass**. Flag uncertain pairs and add notes as you go.
-3. Check your flags, then select **Review results** to lock the scores and reveal the versions.
-4. Inspect the changes, print a summary or export all scores, answers and notes as a CSV.
+2. Read the expected behavior and grade each reply independently. **Pass** means it meets the criteria, **Partial** means it covers some of them, and **Fail** means it misses a required outcome. Both replies can earn the same grade.
+3. Choose **Highlight differences** to compare wording. Flag uncertain pairs or add notes. **Continue** moves to the next pair.
+4. After scoring every pair, choose **Review results** and check your flags. **Reveal results** locks the scores and shows the version labels.
+5. Inspect the changes, print a summary or export all scores, answers and notes as a CSV.
+
+Grades save in this browser as you click. Before revealing results, select a different grade to change it or click the selected grade again to clear it. [Practice without saving](https://modgass.github.io/tallyveil/?temporary=sample) to try a fresh sample that resets on reload and leaves saved reviews untouched.
+
+For a personal review, [Mohamed Gassama’s $99 service](https://tallyveil.shadydish513.chatgpt.site/) covers 20 replies across 10 questions, with specific fixes and tests to run afterward.
 
 ## Input format
 

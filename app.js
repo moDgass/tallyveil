@@ -4,6 +4,11 @@ if (window.self !== window.top) {
   throw new Error('TallyVeil requires a top-level window.')
 }
 const icons = {
+  undo: 'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3',
+  compare: 'M9 4H5q-2 0-2 2v12q0 2 2 2h4M15 4h4q2 0 2 2v12q0 2-2 2h-4M12 2v20M6 9h3M15 15h3',
+  practice: 'M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9ZM10 8v8l6-4Z',
+  info: 'M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 8v5m0-9v.1',
+  device: 'M4 4h16q2 0 2 2v10H2V6q0-2 2-2ZM1 20h22M8 10l3 3 5-6',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
   add: 'M12 5v14M5 12h14',
   down: 'm6 9 6 6 6-6',
@@ -61,7 +66,13 @@ let toastTimer,
   editIndex = 0,
   inputMode = 'CSV',
   runName = ''
-const temporary = new URLSearchParams(location.search).has('temporary')
+const params = new URLSearchParams(location.search)
+const temporary = params.has('temporary')
+const practice = params.get('temporary') === 'sample'
+let differences = false
+let undoStack = []
+let checkFlags = false
+const saveLabel = () => temporary ? 'Temporary' : storageIssue ? 'Not saved' : 'Autosave on'
 let storageIssue = ''
 let importVersion = 0
 const invalidData = 'Saved data could not be validated. It was left untouched. This tab is in memory only.'
@@ -86,12 +97,12 @@ if (!active) {
 showingReport = active.revealed
 
 function updateStorageStatus() {
-  const message = temporary ? 'Temporary workspace. Export results before reloading or closing this tab.' : storageIssue
+  const message = temporary ? 'Temporary workspace. Reloading or closing this tab clears your work.' : storageIssue
   el('storage-warning').hidden = !message
   el('storage-warning').textContent = message
-  document.querySelectorAll('.save-label').forEach(label => {
-    label.textContent = message ? 'In memory only' : 'Saved on this device'
-  })
+  for (const label of document.querySelectorAll('.save-label')) label.textContent = saveLabel()
+  document.body.classList.toggle('memory-only', !!message)
+  updateSaveHelp()
 }
 function save() {
   if (!temporary && !storageIssue) {
@@ -112,6 +123,10 @@ function notify(text) {
 function action(name, label, content, extra = '') {
   return `<button class="icon-button" data-action="${name}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${content}</button>`
 }
+function statusButton(){
+  return `<button class="storage-mode" data-action="privacy" aria-haspopup="dialog" title="How your reviews are saved">
+    ${icon('device', 17)}<span class="save-label">${saveLabel()}</span>${icon('down',13)}</button>`
+}
 function header() {
   el('top').innerHTML = `
     <div class="brand"><img src="./tallyveil.svg" width="35" height="35" alt="">TallyVeil</div>
@@ -119,6 +134,7 @@ function header() {
       ${icon('folder')}<span>${esc(active.name)}</span>${active.sample ? '<small class="pill">Sample</small>' : ''}${icon('down', 15)}
     </button>
     <div class="grow"></div>
+    ${statusButton()}
     <button data-action="shortcuts" class="subtle shortcuts" title="Keyboard shortcuts">${icon('keyboard', 19)} Shortcuts</button>
     <button data-action="new" class="button dark" aria-label="New evaluation">${icon('add')}<span>New evaluation</span></button>`
 }
@@ -130,9 +146,10 @@ function entries() {
     .filter(
       ({ row }) =>
         filter === 'All' ||
-        (filter === 'Flagged' ? row.flagged : filter === 'Reviewed' ? reviewed(row) : !reviewed(row)),
+        (filter === 'Flagged' ? row.flagged : filter === 'Started' ? started(row) : filter === 'Reviewed' ? reviewed(row) : !reviewed(row)),
     )
 }
+const started = row => !reviewed(row) && row.scores.some(n => n !== null)
 function navigation() {
   const total = active.rows.length,
     done = count(active),
@@ -140,7 +157,7 @@ function navigation() {
   return `<div class="queue-top">
     <div class="flex"><h2>Review queue</h2>
       <label class="filter ${filter === 'All' ? '' : 'on'}" title="Filter queue">${icon('filters')}
-        <select aria-label="Filter queue" class="queue-filter">${['All', 'Pending', 'Reviewed', 'Flagged'].map((f) => `<option ${filter === f ? 'selected' : ''}>${f}</option>`).join('')}</select>
+        <select aria-label="Filter queue" class="queue-filter">${['All', 'Pending', 'Started', 'Reviewed', 'Flagged'].map((f) => `<option ${filter === f ? 'selected' : ''}>${f}</option>`).join('')}</select>
       </label>
     </div>
     <div class="flex progress-text"><span>${done} of ${total} reviewed</span><span>${pct}%</span></div>
@@ -151,7 +168,7 @@ function navigation() {
     <nav class="queue-list" aria-label="Questions">${queueItems()}</nav>
     <div class="queue-end">
       <button class="button results-btn ${showingReport ? 'active' : ''}" data-action="results">${icon('bars')} View results ${icon('right', 15)}</button>
-      <button class="subtle" data-action="privacy">${icon('shield', 16)} <span class="save-label">${temporary || storageIssue ? 'In memory only' : 'Saved on this device'}</span></button>
+      ${temporary || storageIssue ? '<button class="subtle" data-action="privacy">'+icon('shield',16)+' In memory only</button>' : practiceLink()}
     </div>`
 }
 function queueItems() {
@@ -162,12 +179,14 @@ function queueItems() {
       <span class="number">${String(i + 1).padStart(2, '0')}</span><span class="truncate">${esc(row.title)}</span>
       ${row.note ? `<span class="has-note" aria-label="Has note">${icon('note', 14)}</span>` : ''}
       ${row.flagged ? `<span class="flag-icon" aria-label="Flagged">${icon('flag', 15)}</span>` : ''}
-      <span class="dot ${reviewed(row) ? 'done' : ''}" aria-label="${reviewed(row) ? 'Reviewed' : 'Pending'}">${reviewed(row) ? icon('check', 12) : ''}</span>
+      <span class="dot ${reviewed(row) ? 'done' : started(row) ? 'started' : ''}" role="img" aria-label="${reviewed(row) ? 'Reviewed' : started(row) ? 'One response scored' : 'Pending'}">${reviewed(row) ? icon('check', 12) : ''}</span>
       </button>`,
         )
         .join('') || '<p class="empty" role="status">No matching questions</p>'
 }
 function refreshNav(scroll = false) {
+  const mobile = main.querySelector('.mobile-count')
+  if (mobile) mobile.textContent = progressLabel()
   const offset = queue.querySelector('nav')?.scrollTop || 0
   queue.innerHTML = navigation()
   const list = queue.querySelector('nav')
@@ -200,7 +219,7 @@ function card(row, i) {
   return `<section class="card answer ${i ? 'b' : 'a'}">
     <div class="flex">
       <h2>${rosette(i)}Response ${letter}</h2>
-      ${action('copy-' + i, 'Copy response ' + letter, icon('copy', 17))}
+      <div class="tools"><span class="grade-label" hidden></span>${action('copy-' + i, 'Copy response ' + letter, icon('copy', 17))}</div>
     </div>
     <p class="body-text">${esc(answer(row, i))}</p>
     <div class="score" role="group" aria-label="Score response ${letter}">
@@ -208,14 +227,15 @@ function card(row, i) {
     </div>
   </section>`
 }
+const progressLabel = () => count(active)+'/'+active.rows.length+' reviewed'
 function queueOpener() {
-  return `<button class="mobile-queue subtle" data-action="queue">${icon('menu', 17)} Queue · ${count(active)}/${active.rows.length} reviewed</button>`
+  return `<div class="mobile-tools flex"><button class="mobile-queue subtle" data-action="queue">${icon('menu', 17)} Queue · <span class="mobile-count">${progressLabel()}</span></button>${statusButton()}</div>`
 }
 function review() {
   const row = current()
   return `${queueOpener()}
     <div class="flex heading">
-      <div class="review-title"><h1>Blind review</h1><span>${icon('eye', 15)} Versions hidden</span></div>
+      <div class="review-title"><h1>Blind review</h1><button class="hidden-info" data-action="guide" title="How blind review works">${icon('eye', 15)} Versions hidden ${icon('info', 14)}</button></div>
       <div class="tools">
         <button class="button flag" data-action="flag" aria-label="${row.flagged ? 'Flagged' : 'Flag'}" aria-pressed="${row.flagged}">${icon('flag', 16)}<span>${row.flagged ? 'Flagged' : 'Flag'}</span></button>
         <div class="stepper">
@@ -225,12 +245,13 @@ function review() {
         </div>
       </div>
     </div>
+    <p class="intro-line">Score each reply against the expected behavior. A and B are shuffled for every question.</p>
     <section class="card prompt">
       <svg class="contours" viewBox="0 0 380 124" aria-hidden="true" fill="none">
         ${Array.from({length: 24}, (_, n) => `<path d="M0 ${88+n*2} C130 ${108-n*4}, 152 ${-68+n*5}, 262 ${14+n*3} S380 ${22+n*3}, 420 ${-58+n*4}"/>`).join('')}
       </svg>
       <div class="flex">
-        <h2>${icon('message', 18)}User prompt</h2>
+        <h2>${icon('message', 18)}User prompt <span class="prompt-title truncate">${esc(row.title)}</span></h2>
         ${action('copy-question', 'Copy user prompt', icon('copy', 17))}
       </div>
       <p class="question">${esc(row.question)}</p>
@@ -240,20 +261,49 @@ function review() {
     </section>
     <div class="flex pair-head">
       <span class="score-hint" role="status"></span>
-      <button class="subtle" data-action="guide">${icon('guide', 17)} Scoring guide</button>
+      <div class="pair-actions">
+        <button class="subtle diff-toggle" aria-label="Highlight differences" aria-pressed="${differences}" data-action="diff" title="Highlight different wording in both answers">${icon('compare', 17)}<span>Highlight differences</span></button>
+        <button class="subtle" data-action="guide" aria-label="Scoring guide" title="Scoring guide">${icon('guide', 17)}<span>Scoring guide</span></button>
+      </div>
     </div>
     <div class="answers">${card(row, 0)}${card(row, 1)}</div>
     <div id="note-box" ${openNote ? '' : 'hidden'}>
       <label for="note">Reviewer note</label><textarea id="note" autocomplete="off" spellcheck="false" rows="3" maxlength="3000" placeholder="What influenced your scores?">${esc(row.note)}</textarea>
     </div>
     <div class="flex bottom">
-      <button class="subtle" data-action="note" aria-controls="note-box" aria-expanded="${openNote}">${icon('note')}<span>${openNote ? 'Hide note' : row.note ? 'View note' : 'Add note'}</span></button>
+      <div class="note-tools">
+        <button class="subtle" data-action="note" aria-controls="note-box" aria-expanded="${openNote}">${icon('note')}<span>${openNote ? 'Hide note' : row.note ? 'View note' : 'Add note'}</span></button>
+        <button class="subtle" data-action="undo" aria-label="Undo last grade" title="Undo last grade (Ctrl or Command + Z)">${icon('undo', 17)}<span>Undo</span></button>
+      </div>
       <div class="tools">
         <button class="subtle" data-action="skip">Skip</button>
         <button class="button primary" data-action="advance"></button>
       </div>
     </div>
-    <div class="validation" role="alert" id="score-error"></div>`
+    <div class="validation" role="alert" id="score-error"></div>
+    <div class="review-help">${icon(temporary || storageIssue ? 'info' : 'shield',15)}
+      <span class="save-explanation"></span>
+    </div>`
+}
+function renderDifferences() {
+  const texts = [answer(current(),0),answer(current(),1)]
+  const parts = differences ? wordChanges(...texts) : null
+  main.querySelectorAll('.body-text').forEach((p,i)=>{
+    if(!parts){p.textContent=texts[i];return}
+    const nodes=parts[i].map(({text,changed})=>{
+      if(!changed || !text.trim()) return document.createTextNode(text)
+      const mark=document.createElement('mark')
+      mark.textContent=text
+      return mark
+    })
+    p.replaceChildren(...nodes)
+  })
+}
+function updateSaveHelp(){
+  const help = main.querySelector('.save-explanation')
+  if (help) help.textContent = temporary || storageIssue
+    ? 'Changes stay in this tab only. Select a grade again to clear it.'
+    : 'Grades save instantly in this browser. Select a grade again to clear it.'
 }
 function updateActions() {
   const all = complete(active)
@@ -264,14 +314,31 @@ function updateActions() {
     ? 'Score response ' + (current().scores[0] === null ? 'A' : 'B')
     : all ? 'All pairs scored' : 'Both responses scored'
   const advance = main.querySelector('[data-action="advance"]')
-  advance.innerHTML = (all ? 'Review results' : 'Save & next') + icon('arrow')
+  advance.innerHTML = (all ? (nextFlag() >= 0 ? 'Next flagged' : 'Review results') : 'Continue') + icon('arrow')
+  main.querySelector('[data-action="undo"]').disabled = !undoStack.length
+  main.querySelectorAll('.grade-label').forEach((label, i) => {
+    const grade = current().scores[i]
+    label.hidden = grade === null
+    label.className = 'grade-label ' + (levels[grade] || '')
+    label.textContent = levels[grade] || ''
+  })
+  for(const btn of main.querySelectorAll('[data-rate]')){
+    const [side,level] = btn.dataset.rate.split('-').map(Number)
+    const selected = current().scores[side] === level
+    btn.setAttribute('aria-pressed', selected)
+    btn.title = selected ? 'Select again to clear this grade' : levels[level]+' ('+btn.getAttribute('aria-keyshortcuts')+')'
+  }
+  updateSaveHelp()
   main.querySelector('[data-action="skip"]').hidden = reviewed(current()) || active.rows.length === 1
 }
 function render(scroll = true) {
   header()
   refreshNav(true)
   main.innerHTML = showingReport ? report() : review()
-  if (!showingReport) updateActions()
+  if (!showingReport) {
+    updateActions()
+    if (differences) renderDifferences()
+  }
   if (scroll) {
     window.scrollTo(0, 0)
     main.focus({ preventScroll: true })
@@ -289,23 +356,36 @@ function go(index) {
     item.scrollIntoView({ block: 'center' })
     return
   }
+  if (index !== active.current) undoStack = []
   active.current = index
   showingReport = false
   openNote = false
   save()
   render()
 }
-function score(i, n) {
+function score(i, n, toggle = false) {
   if (active.revealed || showingReport || ![0, 1].includes(i) || ![0, 1, 2].includes(n)) return
-  current().scores[i] = n
-  for (const btn of main.querySelectorAll('[data-rate]')) {
-    const [side, level] = btn.dataset.rate.split('-').map(Number)
-    btn.setAttribute('aria-pressed', current().scores[side] === level)
-  }
+  const previous = current().scores[i]
+  if (previous === n && !toggle) return
+  undoStack.push(current().scores.slice())
+  if (undoStack.length > 50) undoStack.shift()
+  current().scores[i] = previous === n ? null : n
+  refreshScores()
+}
+function refreshScores() {
   el('score-error').textContent = ''
   save()
   refreshNav()
   updateActions()
+}
+function undoGrade(){
+  if (active.revealed || showingReport || !undoStack.length) return
+  current().scores = undoStack.pop()
+  refreshScores()
+  notify('Last grade undone')
+}
+function nextFlag(){
+  return checkFlags ? active.rows.findIndex((row,i)=>i>active.current && row.flagged) : -1
 }
 function advance(skip = false) {
   if (!skip && !reviewed(current())) {
@@ -313,7 +393,7 @@ function advance(skip = false) {
     main.querySelector(`[data-rate="${current().scores.indexOf(null)}-0"]`).focus()
     return
   }
-  if (complete(active)) return showResults()
+  if (complete(active)) return nextFlag() >= 0 ? go(nextFlag()) : showResults()
   for (let offset = 1; offset < active.rows.length; offset++) {
     const i = (active.current + offset) % active.rows.length
     if (!reviewed(active.rows[i])) return go(i)
@@ -341,7 +421,7 @@ function transitions(rows) {
 function report() {
   const rows = active.rows,
     stats = outcomes.map((label) => rows.filter((r) => result(r).outcome === label).length)
-  const pass = (side) => Math.round((100 * rows.filter((r) => result(r)[side] === 2).length) / rows.length)
+  const pass = (side) => Number(((100 * rows.filter((r) => result(r)[side] === 2).length) / rows.length).toFixed(1))
   const filtered = rows
     .map((row, i) => ({ row, i }))
     .filter(
@@ -362,16 +442,16 @@ function report() {
     <section class="card summary">
       <h2>${esc(active.name)}</h2>
       <p>${rows.length} ${rows.length === 1 ? 'pair' : 'pairs'} reviewed · ${flagged} flagged · ${new Date(active.finished).toLocaleDateString()}</p>
-      <div class="metrics">${[2, 1, 0].map((i) => `<div class="${outcomes[i]}"><b>${stats[i]}</b>${outcomes[i]}</div>`).join('')}</div>
+      <div class="metrics" role="group" aria-label="Filter pairs by outcome">${[2, 1, 0].map((i) => `<button class="${outcomes[i]}" data-outcome="${outcomes[i]}" aria-pressed="${reportFilter===outcomes[i]}" aria-controls="matches" title="Filter by ${outcomes[i].toLowerCase()} pairs" ${stats[i]?'':'disabled'}><span><b>${stats[i]}</b>${outcomes[i]}</span>${icon('filters',17)}</button>`).join('')}</div>
       <div class="chart" aria-hidden="true">${[2, 1, 0].map(i => `<span class="${outcomes[i]}"></span>`.repeat(stats[i])).join('')}</div>
       <div class="passrate">Pass rate <strong>Old ${pass('oldScore')}%</strong>${icon('arrow', 16)}<strong>New ${pass('newScore')}%</strong></div>
-      <p>Change compares scores from Fail to Partial to Pass. Only Pass counts toward the pass rate.</p>
+      <p>Only Pass counts toward the pass rate. Select an outcome above to inspect those pairs.</p>
       ${transitions(rows)}
     </section>
-    <div class="flex report-heading"><h2>Pair breakdown</h2>
+    <div class="flex report-heading"><h2>Pair breakdown <span class="match-count">${filtered.length} of ${rows.length}</span></h2>
       <select aria-label="Filter results" id="results-filter">${['All', 'Improved', 'Unchanged', 'Regressed', 'Gained pass', 'Lost pass', 'Flagged'].map((label) => `<option value="${label}" ${reportFilter === label ? 'selected' : ''}>${label === 'All' ? 'All pairs' : label}</option>`).join('')}</select>
     </div>
-    <div class="report-list">
+    <div class="report-list" id="matches">
       ${
         filtered
           .map(({ row, i }) => {
@@ -394,7 +474,8 @@ function report() {
           .join('') || '<p class="empty">No pairs match this filter.</p>'
       }
     </div>
-    <button class="button" data-action="duplicate">${icon('copy')} Start a fresh review</button>`
+    <button class="button" data-action="duplicate">${icon('copy')} Start a fresh review</button>
+    <p class="expert-note">Want a second opinion? <a class="expert-link" href="https://tallyveil.shadydish513.chatgpt.site/#how" target="_blank" rel="noopener noreferrer">Mohamed’s $99 review</a> covers 20 replies, a score for each and suggested prompt or code changes. You choose what to send.</p>`
 }
 
 function popup(type, title, html) {
@@ -426,7 +507,8 @@ function showResults() {
       'reveal',
       'Reveal versions?',
       `
-      <p>You’ve scored all ${active.rows.length} pairs${flagged ? ', including ' + flagged + ' flagged for review' : ''}. Revealing the old and new versions locks these scores. You can start a fresh review later.</p>
+      <p>You’ve scored ${active.rows.length === 1 ? 'both responses' : 'all '+active.rows.length+' pairs'}. Revealing the old and new versions locks these scores. You can start a fresh review later.</p>
+      ${flagged ? '<button class="button revisit" data-action="revisit">'+icon('flag')+' Review '+flagged+' flagged '+(flagged===1?'pair':'pairs')+'</button>' : ''}
       <div class="modal-actions"><button class="button" data-action="close">Keep reviewing</button>
       <button class="button primary" data-action="reveal">Reveal results ${icon('arrow')}</button></div>`,
     )
@@ -443,6 +525,9 @@ function showResults() {
   }
 }
 function activate(run) {
+  undoStack = []
+  checkFlags = false
+  differences = false
   searchText = ''
   active = run
   filter = reportFilter = 'All'
@@ -475,7 +560,7 @@ function guide() {
     'guide',
     'Scoring guide',
     `
-    <p>Compare each response with the expected behavior. The old and new answers switch sides randomly for each question.</p>
+    <p>For each question, TallyVeil randomly assigns the old and new replies to A and B. The order stays the same when you return. Grade each reply independently. Both can receive the same score.</p>
     <div class="guide">${[
       'Incorrect, misleading, or misses the core request.',
       'Useful, but missing a required detail or step.',
@@ -486,7 +571,9 @@ function guide() {
       <div><b class="${levels[i]}">${statusIcon(i)} ${levels[i]}</b><span>${label}</span></div>`,
       )
       .join('')}</div>
-    <p>Both responses can receive the same score. Flag uncertain pairs to revisit them before you reveal the results.</p>
+    <p>Select a grade again to clear it. Use Undo to reverse the last grade on this question. Highlight differences shows wording changes without identifying the versions.</p>
+    <p>Score every pair to unlock results. You can check flagged pairs before revealing the versions. Revealing locks all grades for this review.</p>
+    <p>${temporary || storageIssue ? 'This tab keeps changes in memory only.' : 'Every grade, flag and note saves automatically in this browser.'}</p>
     <div class="modal-actions"><button class="button primary" data-action="close">Got it</button></div>`,
   )
 }
@@ -501,7 +588,9 @@ function shortcuts() {
       ['Add a note', ['N']],
       ['Search questions', ['/']],
       ['Previous or next pair', ['←', '→']],
-      ['Save & next', ['Enter']],
+      ['Continue to the next unscored pair', ['Enter']],
+      ['Undo grade on this question', ['Ctrl / ⌘','Z']],
+      ['Highlight differences', ['D']],
       ['Show shortcuts', ['?']],
       ['Close dialog', ['Esc']],
     ]
@@ -514,17 +603,21 @@ function shortcuts() {
   )
 }
 const temporaryLink = '<a class="temporary" href="?temporary" target="_blank" rel="noopener noreferrer">Open a temporary workspace</a>'
+function practiceLink(){
+  return `<a class="practice-link" href="?temporary=sample" target="_blank" rel="noopener noreferrer">${icon('practice',17)} Practice without saving</a>`
+}
 function privacy() {
   popup(
     'privacy',
-    'Your local workspace',
+    temporary || storageIssue ? 'Temporary workspace' : 'Autosave in this browser',
     `
     ${temporary || storageIssue
-      ? '<p>New changes stay in this tab only. Export your results before reloading or closing the tab.</p>'
-      : '<p>Reviews are saved in this browser profile. Other people using this profile and other pages on the same origin can read saved reviews. Clearing site data removes them.</p>' + temporaryLink}
-    <p>Use non-sensitive examples. Blind review hides version labels on screen only. Exports include both answers and your notes.</p>
-    <p>Use the evaluation menu in the header to reopen or delete reviews. Export a CSV to keep a copy of your completed results.</p>
-    <div class="modal-actions"><button class="button" data-action="library">Manage evaluations</button></div>`,
+      ? '<p>New changes stay in this tab only. Reloading or closing it clears them. Export your completed results before leaving.</p>'
+      : '<p>Each grade, flag and note saves as you work. Return in this browser profile to pick up where you left off. You can clear a grade by selecting it again before revealing results.</p>'+
+        '<div class="practice-box">'+practiceLink()+'<p>Open a fresh campus sample in a new tab. Closing or refreshing it discards the practice grades and leaves saved reviews alone.</p>'+temporaryLink+'</div>'}
+    <p>Use non-sensitive examples. Anyone using this browser profile and other pages on the same origin can read saved reviews. Clearing site data removes local copies. Exported files include answers and notes.</p>
+    <div class="modal-actions"><button class="button" data-action="library">Manage evaluations</button><button class="button primary" data-action="duplicate">Start a fresh review</button></div>
+    <p class="local">A fresh review creates a copy with the same questions and no grades, flags or notes. The original stays in your list.</p>`,
   )
 }
 
@@ -635,6 +728,22 @@ function startReview() {
 }
 
 const commands = {
+  undo: undoGrade,
+  diff: () => {
+    if (showingReport) return
+    differences = !differences
+    main.querySelector('.diff-toggle').setAttribute('aria-pressed',differences)
+    renderDifferences()
+    if (differences && current().oldText===current().newText) notify('The responses are identical')
+  },
+  revisit: () => {
+    const i = active.rows.findIndex(row=>row.flagged)
+    if (i<0 || active.revealed) return
+    searchText=''
+    filter='Flagged'
+    checkFlags=true
+    go(i)
+  },
   shortcuts,
   library,
   guide,
@@ -662,6 +771,8 @@ const commands = {
     btn.setAttribute('aria-label', row.flagged ? 'Flagged' : 'Flag')
     btn.querySelector('span').textContent = row.flagged ? 'Flagged' : 'Flag'
     save()
+    if (checkFlags && !active.rows.some(r=>r.flagged)) { checkFlags=false; filter='All' }
+    updateActions()
     refreshNav()
   },
   note: () => {
@@ -691,7 +802,7 @@ const commands = {
   },
   duplicate: () => {
     const run = evaluation(
-      active.name + ' (copy)',
+      nextCopyName(),
       active.rows.map((row) => [row.title, row.question, row.expected, row.oldText, row.newText]),
       active.sample,
     )
@@ -732,16 +843,33 @@ const commands = {
   },
 }
 
+function nextCopyName(){
+  const root = active.name.replace(/ \(copy(?: \d+)?\)$/, '').slice(0,65)
+  const names = new Set(runs.map(run=>run.name))
+  let i=1
+  while (names.has(root+' (copy'+(i===1?'':' '+i)+')')) i++
+  return root+' (copy'+(i===1?'':' '+i)+')'
+}
 function setFilter(value) {
   filter = value
+  checkFlags = value === 'Flagged' && complete(active) && !showingReport
+  if (!showingReport) updateActions()
   refreshNav()
   if (modal.open && dialogType === 'queue') commands.queue()
+}
+function filterReport(value,jump=false){
+  if (!showingReport || !active.revealed) return
+  reportFilter=value
+  main.innerHTML=report()
+  el('results-filter').focus({preventScroll:true})
+  if(jump) main.querySelector('.report-heading').scrollIntoView({block:'start'})
 }
 document.addEventListener('click', async (event) => {
   const btn = event.target.closest('button')
   if (!btn || btn.disabled) return
   const { action: name, rate, go: index, run } = btn.dataset
-  if (rate) return score(...rate.split('-').map(Number))
+  if (btn.dataset.outcome) return filterReport(reportFilter===btn.dataset.outcome?'All':btn.dataset.outcome,true)
+  if (rate) return score(...rate.split('-').map(Number),true)
   if (index != null) return go(Number(index))
   if (run != null) return activate(runs[Number(run)])
   if (!name) return
@@ -797,11 +925,7 @@ document.addEventListener('input', ({ target }) => {
 })
 document.addEventListener('change', ({ target }) => {
   if (target.matches('.queue-filter')) setFilter(target.value)
-  if (target.id === 'results-filter') {
-    reportFilter = target.value
-    main.innerHTML = report()
-    el('results-filter').focus({ preventScroll: true })
-  }
+  if (target.id === 'results-filter') filterReport(target.value)
   if (target.id === 'file') importCSV(target.files[0])
 })
 for (const type of ['dragover', 'drop', 'dragleave']) {
@@ -825,6 +949,12 @@ modal.addEventListener('click', (event) => {
   }
 })
 document.addEventListener('keydown', (event) => {
+  if (!modal.open && !showingReport && undoStack.length && (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey && !event.altKey && event.key.toLowerCase()==='z' &&
+    !event.target.matches('textarea,input,select,[contenteditable]')) {
+    event.preventDefault()
+    return undoGrade()
+  }
   if (event.target.matches('.queue-search') && event.key === 'Enter' && !event.isComposing) {
     event.preventDefault()
     const match = entries()[0]
@@ -857,7 +987,7 @@ document.addEventListener('keydown', (event) => {
     return
   }
   if (k === 'enter' && event.target.closest('button,a,summary')) return
-  const name = { f: 'flag', n: 'note', arrowleft: 'prev', arrowright: 'next', enter: 'advance' }[k]
+  const name = { f: 'flag', n: 'note', d: 'diff', arrowleft: 'prev', arrowright: 'next', enter: 'advance' }[k]
   if (name) {
     event.preventDefault()
     commands[name]()
@@ -871,6 +1001,8 @@ window.addEventListener('storage', (event) => {
     if (event.storageArea !== localStorage) return
     const raw = localStorage.getItem(key)
     if (raw === null) {
+      undoStack = []
+      differences = checkFlags = false
       searchText = ''
       active = evaluation('Campus assistant', examples, true)
       runs = [active]
@@ -888,6 +1020,12 @@ window.addEventListener('storage', (event) => {
   }
   const open = updated.runs.find((run) => run.id === active.id)
   const previous = current()
+  undoStack = []
+  if (!open || open.revealed) {
+    differences = checkFlags = false
+    filter = reportFilter = 'All'
+    searchText = ''
+  }
   runs = updated.runs
   if (open && !open.revealed) {
     open.current = Math.min(active.current, open.rows.length - 1)
@@ -906,4 +1044,4 @@ window.addEventListener('storage', (event) => {
 })
 save()
 render(false)
-if (temporary) newRun()
+if (temporary && !practice) newRun()

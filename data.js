@@ -269,6 +269,52 @@ function breakdown(rows) {
           delta: rows.length ? 100 * (gained-lost) / rows.length : null}
 }
 
+// Return original text segments and a flag for changed words. Trim shared ends
+// before allocating the comparison table. For very long answers, compare lines
+// and finally just the shared ends, keeping memory bounded for large CSVs.
+function wordChanges(left, right) {
+  const split = (s, lines) => lines
+    ? s.match(/[^\n]*\n|[^\n]+$/g) || []
+    : s.match(/[\p{L}\p{N}\p{M}_]+|\s+|[^\s]/gu) || []
+  function compare(lines) {
+    const a = split(left, lines), b = split(right, lines)
+    let start = 0, m = a.length, n = b.length
+    while (start < m && start < n && a[start] === b[start]) start++
+    while (m > start && n > start && a[m-1] === b[n-1]) { m--; n-- }
+    const cells = (m-start+1)*(n-start+1)
+    if (!lines && cells > 250000) return compare(true)
+    const common = [new Set(), new Set()]
+    if (cells <= 250000 && m > start && n > start) {
+      const width = n-start+1
+      const table = new Uint32Array(cells)
+      for (let i=m-1; i>=start; i--) {
+        for (let j=n-1; j>=start; j--) {
+          const k = (i-start)*width + j-start
+          table[k] = a[i] === b[j] ? 1+table[k+width+1] : Math.max(table[k+1],table[k+width])
+        }
+      }
+      let i=start, j=start
+      while (i<m && j<n) {
+        const k = (i-start)*width + j-start
+        if (a[i] === b[j]) { common[0].add(i++); common[1].add(j++) }
+        else if (table[k+width] >= table[k+1]) i++
+        else j++
+      }
+    }
+    return [a,b].map((tokens, side) => {
+      const parts = []
+      const stop = side ? n : m
+      for (let i=0; i<tokens.length; i++) {
+        const changed = i>=start && i<stop && !common[side].has(i)
+        if (parts.at(-1)?.changed === changed) parts.at(-1).text += tokens[i]
+        else parts.push({text:tokens[i],changed})
+      }
+      return parts
+    })
+  }
+  return compare(Math.max(left.length, right.length) > 30000)
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = {breakdown, transition, parseCSV, csvFile, reportCSV, evaluation, examples, readWorkspace}
+  module.exports = {breakdown, transition, parseCSV, csvFile, reportCSV, evaluation, examples, readWorkspace, wordChanges}
 }

@@ -7,7 +7,7 @@
 :root {
   --ink: #1a1c2c;
   --body: #373c50;
-  --muted: #6e7489;
+  --muted: #61677f;
   --line: #e2e4ee;
   --surface: #f7f8fc;
   --violet: #6046e9;
@@ -503,12 +503,12 @@ main {
 .heading {
   margin-bottom: 25px;
 }
-.review-title, .review-title > span {
+.review-title, .hidden-info {
   display: flex;
   align-items: center;
 }
 .review-title { gap: 15px; }
-.review-title > span {
+.hidden-info {
   gap: 6px;
   color: #575d77;
   font-size: 12px;
@@ -1045,7 +1045,7 @@ dialog .queue-end {
   gap: 12px;
   margin: 24px 0 16px;
 }
-.metrics > div {
+.metrics > button {
   background: var(--fill);
   color: var(--tone);
   font-size: 13px;
@@ -1129,6 +1129,105 @@ details[open] summary > svg {
 .breakdown p {
   color: #50556d;
 }
+/* Review status and progress */
+.storage-mode, .practice-link, .review-help, .pair-actions, .note-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.storage-mode {
+  flex: none;
+  border-radius: 9px;
+  color: #166953;
+  background: #effaf6;
+  border: 1px solid #d5efe4;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.storage-mode:hover { background: #def7ed; }
+.memory-only .storage-mode { background: #fff7e3; color: #844f0a; border-color: #f6e3b1; }
+.mobile-tools { display: none; }
+.queue-end .practice-link { width: 100%; margin-top: 12px; }
+.practice-link {
+  color: var(--violet-dark);
+  font-size: 13px;
+  justify-content: center;
+  min-height: 34px;
+  text-decoration: none;
+  font-weight: 560;
+}
+.practice-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.practice-box { border: 1px solid #dbd5f7; border-radius: 13px; background: #faf9ff; padding: 14px 18px; }
+.practice-box .practice-link { font-size: 15px; }
+.practice-box .temporary { text-align: left; }
+.practice-box p { font-size: 14px; margin: 4px 0 12px; }
+.revisit { color: #8b520c; background: #fff7e0; border-color: #f2ddae; }
+.dot.started, [aria-current] .dot.started {
+  border: 1.5px solid #8069f3;
+  background: linear-gradient(90deg,#8069f3 50%,white 50%);
+}
+[aria-current] .dot.started::before { display: none; }
+.queue-list button[aria-current] { box-shadow: inset 3px 0 0 var(--violet); }
+.heading:has(.review-title) { margin-bottom: 6px; }
+.intro-line { color: var(--muted); margin-bottom: 21px; line-height: 1.5; }
+.hidden-info:hover { color: var(--violet-dark); background: #e8e5ff; }
+.prompt .flex h2 { min-width: 0; white-space: nowrap; }
+.prompt-title { border-left: 1px solid #cec8ee; padding-left: 10px; color: #645e82; font-weight: 495; }
+.pair-actions { gap: 14px; }
+.pair-head .diff-toggle {
+  color: #514e72;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: white;
+  border: 1px solid var(--line);
+}
+.pair-head .diff-toggle:is(:hover, [aria-pressed=true]) { color: var(--violet-dark); border-color: #d5ccff; background: #ede9ff; }
+.diff-toggle[aria-pressed=true] svg { stroke-width: 2.5; }
+.body-text mark {
+  background: color-mix(in srgb, var(--accent) 14%, white);
+  color: inherit;
+  border-bottom: 1px solid color-mix(in srgb,var(--accent) 55%, white);
+  border-radius: 2px;
+}
+.grade-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 620;
+  padding: 3px 8px;
+  color: var(--tone);
+  background: var(--fill);
+  border-radius: 6px;
+}
+.answer .tools { gap: 8px; }
+.rating[aria-pressed=true], .rating[aria-pressed=true]:hover:not(:disabled) {
+  background: var(--tone);
+  color: white;
+  border-color: var(--tone);
+  box-shadow: 0 2px 4px #1e214215;
+}
+.rating[aria-pressed=true] svg { color: white; }
+.rating[aria-pressed=true] kbd { color: white; background: #ffffff13; border-color: #ffffff70; }
+.note-tools { gap: 20px; }
+.note-tools button:disabled { color: #9499ab; }
+.review-help {
+  display: flex;
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.metrics > button {
+  text-align: left;
+  justify-content: space-between;
+  color: var(--tone);
+  border: 1px solid transparent;
+}
+.metrics > button:is(:hover,[aria-pressed=true]):not(:disabled) { border-color: var(--tone); box-shadow: 0 3px 10px #21134a0d; }
+.metrics > button[aria-pressed=true] { outline: 1.5px solid var(--tone); }
+.metrics > button:disabled svg { display: none; }
+.match-count { font-size: 13px; font-weight: 510; color: var(--muted); letter-spacing: normal; margin-left: 6px; }
+.report-heading, .report-list details { scroll-margin-top: calc(var(--top) + 18px); }
 @media (min-width: 1000px) and (max-height: 770px) {
   :root {
     --top: 64px;
@@ -1197,6 +1296,9 @@ details[open] summary > svg {
   }
 }
 @media (max-width: 950px) {
+  .mobile-tools { display: flex; margin: 0 0 12px; }
+  #top .storage-mode { display: none; }
+  .mobile-tools .mobile-queue { margin: 0; }
   #queue {
     display: none;
   }
@@ -1227,6 +1329,25 @@ details[open] summary > svg {
   }
 }
 @media (max-width: 700px) {
+  .mobile-tools { margin-bottom: 10px; }
+  .mobile-tools .mobile-queue { font-size: 12px; gap: 5px; }
+  .storage-mode { font-size: 12px; gap: 5px; min-height: 31px; padding: 0 8px; }
+  .intro-line { font-size: 13px; margin: 9px 0 13px; }
+  .pair-actions { gap: 6px; }
+  .pair-head [data-action="guide"] { width: 32px; }
+  .pair-head [data-action="guide"] span { display: none; }
+  .pair-head .diff-toggle { font-size: 12px; padding-inline: 7px; gap: 5px; }
+  .pair-head { gap: 4px; }
+  .note-tools { gap: 13px; }
+  .note-tools [data-action="undo"] { width: 32px; }
+  .note-tools [data-action="undo"] span { display: none; }
+  .bottom { padding-bottom: 10px; }
+  .rating, #note { scroll-margin: 86px 0; }
+  .review-help { align-items: start; margin-top: 3px; font-size: 12px; }
+  .review-help svg { margin-top: 2px; }
+  .metrics > button svg { display: none; }
+  .metrics > button { padding: 11px 7px; }
+  .match-count { display: block; margin: 3px 0 0; }
   :root {
     --top: 62px;
   }
@@ -1266,8 +1387,8 @@ details[open] summary > svg {
     margin-bottom: 12px;
   }
   .review-title { gap: 2px; align-items: flex-start; flex-direction: column; }
-  .review-title > span { background: none; padding: 0; font-size: 11px; }
-  .review-title > span svg { width: 13px; height: 13px; }
+  .hidden-info { background: none; padding: 0; font-size: 11px; }
+  .hidden-info svg { width: 13px; height: 13px; }
   .pair-head .score-hint { font-size: 13px; }
   .mobile-queue { margin-bottom: 6px; }
   .contours { width: 56%; }
@@ -1336,7 +1457,7 @@ details[open] summary > svg {
     gap: 8px;
   }
   .bottom {
-    margin-top: 18px;
+    margin-top: 14px;
     gap: 8px;
   }
   .bottom .tools {
@@ -1369,7 +1490,7 @@ details[open] summary > svg {
   .metrics {
     gap: 6px;
   }
-  .metrics > div {
+  .metrics > button {
     font-size: 11px;
     padding: 10px 6px;
   }
@@ -1387,6 +1508,13 @@ details[open] summary > svg {
   }
 }
 @media (max-width: 370px) {
+  .pair-head .diff-toggle span { display:none; }
+  .pair-head .diff-toggle { width: 35px; }
+  .note-tools, .bottom .tools { gap: 6px; }
+  .storage-mode svg:last-child { display: none; }
+  .mobile-tools { gap: 5px; }
+  .grade-label { font-size: 11px; padding: 2px 5px; }
+  .answer .tools { gap: 4px; }
   .brand {
     font-size: 0;
   }
@@ -1406,7 +1534,7 @@ details[open] summary > svg {
   .metrics {
     display: block;
   }
-  .metrics > div {
+  .metrics > button {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -1430,6 +1558,7 @@ details[open] summary > svg {
   }
 }
 @media print {
+  .mobile-tools,.metrics button svg,.review-help { display:none !important; }
   :root {
     background: white;
   }
@@ -1483,7 +1612,7 @@ details[open] summary > svg {
   .summary { padding: 14px 18px; }
   .report-title, .report-heading { margin: 10px 0; }
   .metrics { margin: 12px 0; }
-  .metrics > div { padding: 6px 12px; }
+  .metrics > button { padding: 6px 12px; }
   .passrate, .transitions { margin-top: 10px; }
   .transitions { padding-top: 8px; }
   .transitions table { margin-top: 6px; }
@@ -1491,3 +1620,9 @@ details[open] summary > svg {
   .report-list { gap: 4px; }
   .report-list summary { padding: 6px 12px; }
 }
+@media (prefers-reduced-motion: reduce) {
+  button, progress::-webkit-progress-value { transition: none; }
+}
+.expert-link { color: var(--violet-dark); text-underline-offset: 3px; font-weight: 560; }
+.expert-note { color: var(--muted); font-size: 13px; margin: 22px 0 0; max-width: 65ch; }
+@media print { .expert-note { display:none; } }
