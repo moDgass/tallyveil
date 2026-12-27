@@ -971,7 +971,16 @@ dialog .queue-end {
   height: 8px;
 }
 .chart span {
+  flex: 1 1 0;
   background: var(--edge);
+}
+.temporary {
+  display: block;
+  color: var(--violet-dark);
+  text-align: center;
+  font-size: 13px;
+  margin-top: 9px;
+  text-underline-offset: 3px;
 }
 .passrate {
   gap: 14px;
@@ -1366,3 +1375,16 @@ details[open] summary > svg {
 .transitions .better {background: #e2f6ef; color: #145849; font-weight: 650}
 .transitions .worse {background: #ffecec; color: #9d3635; font-weight: 650}
 @media(max-width:480px){.transitions table{font-size: 11px}}
+
+@media print {
+  .summary { padding: 14px 18px; }
+  .report-title, .report-heading { margin: 10px 0; }
+  .metrics { margin: 12px 0; }
+  .metrics > div { padding: 6px 12px; }
+  .passrate, .transitions { margin-top: 10px; }
+  .transitions { padding-top: 8px; }
+  .transitions table { margin-top: 6px; }
+  .transitions td, .transitions th { padding: 3px 4px; }
+  .report-list { gap: 4px; }
+  .report-list summary { padding: 6px 12px; }
+}

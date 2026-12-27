@@ -1,0 +1,10 @@
+{
+  "name": "tandem-review",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test",
+    "start": "node preview.mjs",
+    "integrity": "node integrity.mjs"
+  }
+}

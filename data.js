@@ -80,6 +80,8 @@ function validateRows(rows) {
   if (rows.length > 250)
     throw Error('Use up to 250 pairs per evaluation. Split the file into smaller batches.')
   return rows.map((row, index) => {
+    if (row.some(value => /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)))
+      throw Error('Remove non-text characters from pair ' + (index + 1) + '.')
     const values = row.map((value) => value.trim())
     const missing = fields.filter((field, i) => i && !values[i])
     if (missing.length) throw Error('Pair ' + (index + 1) + ' is missing ' + missing.join(', ') + '.')
@@ -90,6 +92,9 @@ function validateRows(rows) {
 
 // Handle escaped quotes, embedded newlines, commas, a UTF-8 BOM and CRLF.
 function parseCSV(text) {
+  if (text.length > 1000000 || new TextEncoder().encode(text).length > 1000000)
+    throw Error('File too large. Use a CSV up to 1 MB.')
+  if (text.includes('\0')) throw Error('Choose a UTF-8 text CSV.')
   const input = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
   const rows = []
   let row = [],
@@ -108,11 +113,13 @@ function parseCSV(text) {
         closed = true
       }
     } else if (c === ',' || c === '\n') {
+      if (row.length >= 64) throw Error('Use up to 64 columns. Remove extra columns from the CSV.')
       row.push(part.trim())
       part = ''
       closed = false
       if (c === '\n') {
         if (row.some(Boolean)) rows.push(row)
+        if (rows.length > 251) throw Error('Use up to 250 pairs per evaluation.')
         row = []
       }
     } else if (closed && /\s/.test(c)) continue
@@ -124,7 +131,11 @@ function parseCSV(text) {
   }
   if (inside) throw Error('A quoted field is missing its closing quote.')
   const header = (rows.shift() || []).map((key) => key.toLowerCase().replace(/[^a-z]/g, ''))
-  const indexes = aliases.map((names) => header.findIndex((h) => names.includes(h)))
+  const indexes = aliases.map((names, i) => {
+    const matches = header.filter(h => names.includes(h))
+    if (matches.length > 1) throw Error('Keep only one column for ' + fields[i] + '.')
+    return header.indexOf(matches[0])
+  })
   const missing = fields.filter((field, i) => i && indexes[i] === -1)
   if (missing.length)
     throw Error('Missing CSV columns — ' + missing.join(', ') + '. Download the template for an example.')
@@ -145,7 +156,8 @@ function csvFile(rows) {
       row
         .map((value) => {
           let text = String(value)
-          if (/^\s*[=+@-]/.test(text)) text = "'" + text
+          // Some spreadsheet readers ignore invisible prefixes or normalize full-width operators.
+          if (/^[\s\p{Cf}\p{Cc}]*[=+@＝＋＠－-]/u.test(text) || /^[\t\r\n]/.test(text)) text = "'" + text
           return '"' + text.replaceAll('"', '""') + '"'
         })
         .join(','),
@@ -158,6 +170,34 @@ const outcomes = ['Regressed', 'Unchanged', 'Improved']
 const reviewed = (row) => row.scores.every((n) => n !== null)
 const count = (run) => run.rows.filter(reviewed).length
 const complete = (run) => run.rows.every(reviewed)
+
+// Validate both startup data and cross-tab updates before rendering. Keep older
+// imported fields readable, even when they exceed the manual editor limits.
+function readWorkspace(raw) {
+  const saved = JSON.parse(raw)
+  const invalid = () => { throw Error('Invalid saved workspace.') }
+  const text = value => typeof value === 'string' && value.trim().length > 0
+  const timestamp = n => Number.isSafeInteger(n) && n >= 0 && n <= 8640000000000000
+  if (!Array.isArray(saved?.runs) || !saved.runs.length) invalid()
+  const ids = new Set()
+  for (const run of saved.runs) {
+    if (!text(run?.id) || ids.has(run.id) || !text(run.name) || !timestamp(run.date) ||
+        typeof run.revealed !== 'boolean' || typeof run.sample !== 'boolean' ||
+        !Array.isArray(run.rows) || !run.rows.length || run.rows.length > 250 ||
+        !Number.isInteger(run.current) || run.current < 0 || run.current >= run.rows.length) invalid()
+    ids.add(run.id)
+    for (const row of run.rows) {
+      if (!row || ![row.title, row.question, row.expected, row.oldText, row.newText].every(text) ||
+          typeof row.flip !== 'boolean' || typeof row.flagged !== 'boolean' ||
+          typeof row.note !== 'string' || row.note.length > 3000 ||
+          !Array.isArray(row.scores) || row.scores.length !== 2 ||
+          !row.scores.every(n => n === null || (Number.isInteger(n) && n >= 0 && n <= 2))) invalid()
+    }
+    if (run.revealed && (!complete(run) || !timestamp(run.finished))) invalid()
+  }
+  if (!ids.has(saved.active)) invalid()
+  return saved
+}
 function result(row) {
   const [oldScore, newScore] = row.flip ? [...row.scores].reverse() : row.scores
   return { oldScore, newScore, outcome: outcomes[1 + Math.sign(newScore - oldScore)] }
@@ -230,5 +270,5 @@ function breakdown(rows) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = {breakdown, transition, parseCSV, csvFile, reportCSV, evaluation, examples}
+  module.exports = {breakdown, transition, parseCSV, csvFile, reportCSV, evaluation, examples, readWorkspace}
 }

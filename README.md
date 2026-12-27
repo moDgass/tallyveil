@@ -21,7 +21,15 @@ The app works with answers you supply. It doesn't call a model or upload reviews
 
 ## Local use
 
-Open `index.html` in a current browser or run a local static server in this directory. The app uses plain HTML, CSS and JavaScript. Inter is bundled under the [SIL Open Font License](fonts/inter-LICENSE.txt).
+Run `node preview.mjs` and open [the local app](http://127.0.0.1:5180/). Use HTTP for the browser's integrity checks. The app uses plain HTML, CSS and JavaScript. Inter is bundled under the [SIL Open Font License](fonts/inter-LICENSE.txt).
+
+## Security and data handling
+
+[Open a temporary workspace](https://modgass.github.io/tandem/?temporary) to work in one tab without reading or writing saved reviews. Reloading or closing that tab discards the session. Exports, printouts and clipboard copies can outlive the tab. Both modes are intended for non-sensitive examples.
+
+Tandem checks saved reviews before displaying them. If validation fails it leaves the original data in place and works in memory. CSV imports require UTF-8, at most 64 columns, and one unambiguous column for each required field. Exports quote each cell and prefix possible spreadsheet formulas with an apostrophe. Import untrusted CSV columns as text in your spreadsheet.
+
+The document policy blocks network connections from scripts and disallows inline scripts, form posts and embedded content. Tandem also checks for a top-level window before loading review data. After changing JavaScript or CSS, run `node integrity.mjs` and commit the updated `index.html` together with the assets. Run `node --test` before publishing.
 
 ## Reading a result
 

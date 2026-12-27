@@ -1,3 +1,8 @@
+// GitHub Pages serves a static document. Never initialize a workspace inside a frame.
+if (window.self !== window.top) {
+  document.body.replaceChildren('Open Tandem in its own tab to review responses.')
+  throw new Error('Tandem requires a top-level window.')
+}
 const icons = {
   add: 'M12 5v14M5 12h14',
   down: 'm6 9 6 6 6-6',
@@ -35,6 +40,7 @@ const esc = (s) =>
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
 const el = (id) => document.getElementById(id)
 const modal = el('modal')
 const main = el('main')
@@ -53,15 +59,23 @@ let toastTimer,
   editIndex = 0,
   inputMode = 'CSV',
   runName = ''
-let privateMode = false
-try {
-  const saved = JSON.parse(localStorage.getItem(key))
-  if (saved?.runs?.length) {
-    runs = saved.runs
-    active = runs.find((run) => run.id === saved.active) || runs[0]
+const temporary = new URLSearchParams(location.search).has('temporary')
+let storageIssue = ''
+let importVersion = 0
+const invalidData = 'Saved data could not be validated. It was left untouched. This tab is in memory only.'
+const unavailable = 'Browser storage unavailable or full. This tab is in memory only. Export results before closing.'
+if (!temporary) {
+  let raw
+  try {
+    raw = localStorage.getItem(key)
+    if (raw !== null) {
+      const saved = readWorkspace(raw)
+      runs = saved.runs
+      active = runs.find(run => run.id === saved.active)
+    }
+  } catch {
+    storageIssue = typeof raw === 'string' ? invalidData : unavailable
   }
-} catch {
-  privateMode = true
 }
 if (!active) {
   active = evaluation('Campus assistant', examples, true)
@@ -69,17 +83,23 @@ if (!active) {
 }
 showingReport = active.revealed
 
+function updateStorageStatus() {
+  const message = temporary ? 'Temporary workspace. Export results before reloading or closing this tab.' : storageIssue
+  el('storage-warning').hidden = !message
+  el('storage-warning').textContent = message
+  document.querySelectorAll('.save-label').forEach(label => {
+    label.textContent = message ? 'In memory only' : 'Saved on this device'
+  })
+}
 function save() {
-  try {
-    localStorage.setItem(key, JSON.stringify({ runs, active: active.id }))
-    privateMode = false
-  } catch {
-    privateMode = true
+  if (!temporary && !storageIssue) {
+    try {
+      localStorage.setItem(key, JSON.stringify({ runs, active: active.id }))
+    } catch {
+      storageIssue = unavailable
+    }
   }
-  el('storage-warning').hidden = !privateMode
-  el('storage-warning').textContent = privateMode
-    ? 'Browser storage unavailable or full. This session is in memory only. Export your results before closing.'
-    : ''
+  updateStorageStatus()
 }
 function notify(text) {
   clearTimeout(toastTimer)
@@ -137,7 +157,7 @@ function navigation() {
     }</nav>
     <div class="queue-end">
       <button class="button results-btn ${showingReport ? 'active' : ''}" data-action="results">${icon('bars')} View results ${icon('right', 15)}</button>
-      <button class="subtle" data-action="privacy">${icon('shield', 16)} ${privateMode ? 'In memory only' : 'Saved on this device'}</button>
+      <button class="subtle" data-action="privacy">${icon('shield', 16)} <span class="save-label">${temporary || storageIssue ? 'In memory only' : 'Saved on this device'}</span></button>
     </div>`
 }
 function refreshNav(scroll = false) {
@@ -213,7 +233,7 @@ function review() {
     </div>
     <div class="answers">${card(row, 0)}${card(row, 1)}</div>
     <div id="note-box" ${openNote ? '' : 'hidden'}>
-      <label for="note">Reviewer note</label><textarea id="note" rows="3" maxlength="3000" placeholder="What influenced your scores?">${esc(row.note)}</textarea>
+      <label for="note">Reviewer note</label><textarea id="note" autocomplete="off" spellcheck="false" rows="3" maxlength="3000" placeholder="What influenced your scores?">${esc(row.note)}</textarea>
     </div>
     <div class="flex bottom">
       <button class="subtle" data-action="note" aria-controls="note-box" aria-expanded="${openNote}">${icon('note')}<span>${openNote ? 'Hide note' : row.note ? 'View note' : 'Add note'}</span></button>
@@ -241,7 +261,7 @@ function render(scroll = true) {
   }
 }
 function go(index) {
-  if (index < 0 || index >= active.rows.length) return
+  if (!Number.isInteger(index) || index < 0 || index >= active.rows.length) return
   if (modal.open) modal.close()
   if (active.revealed) {
     reportFilter = 'All'
@@ -259,6 +279,7 @@ function go(index) {
   render()
 }
 function score(i, n) {
+  if (active.revealed || showingReport || ![0, 1].includes(i) || ![0, 1, 2].includes(n)) return
   current().scores[i] = n
   for (const btn of main.querySelectorAll('[data-rate]')) {
     const [side, level] = btn.dataset.rate.split('-').map(Number)
@@ -325,7 +346,7 @@ function report() {
       <h2>${esc(active.name)}</h2>
       <p>${rows.length} ${rows.length === 1 ? 'pair' : 'pairs'} reviewed · ${flagged} flagged · ${new Date(active.finished).toLocaleDateString()}</p>
       <div class="metrics">${[2, 1, 0].map((i) => `<div class="${outcomes[i]}"><b>${stats[i]}</b>${outcomes[i]}</div>`).join('')}</div>
-      <div class="chart">${[2, 1, 0].map((i) => `<span class="${outcomes[i]}" style="width:${(100 * stats[i]) / rows.length}%"></span>`).join('')}</div>
+      <div class="chart" aria-hidden="true">${[2, 1, 0].map(i => `<span class="${outcomes[i]}"></span>`.repeat(stats[i])).join('')}</div>
       <div class="passrate">Pass rate <strong>Old ${pass('oldScore')}%</strong>${icon('arrow', 16)}<strong>New ${pass('newScore')}%</strong></div>
       <p>Change compares scores from Fail to Partial to Pass. Only Pass counts toward the pass rate.</p>
       ${transitions(rows)}
@@ -368,6 +389,15 @@ function popup(type, title, html) {
 function close() {
   modal.close()
 }
+modal.addEventListener('close', () => {
+  if (modal.open) return
+  importVersion++
+  importRows = []
+  manualRows = []
+  runName = ''
+  dialogType = ''
+  modal.replaceChildren()
+})
 function showResults() {
   if (active.revealed) {
     showingReport = true
@@ -464,13 +494,16 @@ function shortcuts() {
   <p>Review shortcuts pause while you type or use a dialog.</p>`,
   )
 }
+const temporaryLink = '<a class="temporary" href="?temporary" target="_blank" rel="noopener noreferrer">Open a temporary workspace</a>'
 function privacy() {
   popup(
     'privacy',
     'Your local workspace',
     `
-    <p>Answers, scores and notes stay in this browser profile on this device. People using the same browser profile can access them. Clearing site data removes saved work.</p>
-    <p>Use synthetic or non-sensitive answers. Blind review hides labels in the interface only. Your CSV and browser storage still contain both versions.</p>
+    ${temporary || storageIssue
+      ? '<p>New changes stay in this tab only. Export your results before reloading or closing the tab.</p>'
+      : '<p>Reviews are saved in this browser profile. Other people using this profile and other pages on the same origin can read saved reviews. Clearing site data removes them.</p>' + temporaryLink}
+    <p>Use non-sensitive examples. Blind review hides version labels on screen only. Exports include both answers and your notes.</p>
     <p>Use the evaluation menu in the header to reopen or delete reviews. Export a CSV to keep a copy of your completed results.</p>
     <div class="modal-actions"><button class="button" data-action="library">Manage evaluations</button></div>`,
   )
@@ -501,7 +534,7 @@ function editor() {
     'New evaluation',
     `
     <label for="run-name">Evaluation name</label>
-    <input id="run-name" maxlength="80" placeholder="e.g. Help desk v2" value="${esc(runName)}">
+    <input id="run-name" maxlength="80" autocomplete="off" placeholder="e.g. Help desk v2" value="${esc(runName)}">
     <div class="tabs">
       <button data-action="csv-mode" aria-pressed="${!manual}">Import CSV</button>
       <button data-action="manual-mode" aria-pressed="${manual}">Enter manually</button>
@@ -517,7 +550,7 @@ function editor() {
       ${fields
         .map(
           (f, i) => `<label for="field-${i}">${f}${i ? '' : ' (optional)'}</label>
-        <textarea id="field-${i}" data-field="${i}" rows="${i < 2 ? 1 : 2}" maxlength="${i ? 20000 : 80}">${esc(manualRows[editIndex][i])}</textarea>`,
+        <textarea id="field-${i}" autocomplete="off" spellcheck="false" data-field="${i}" rows="${i < 2 ? 1 : 2}" maxlength="${i ? 20000 : 80}">${esc(manualRows[editIndex][i])}</textarea>`,
         )
         .join('')}`
         : `
@@ -531,30 +564,39 @@ function editor() {
       <button class="button" data-action="close">Cancel</button>
       <button class="button primary" data-action="start">Start review ${icon('arrow')}</button>
     </div>
-    <small class="local">${icon('shield', 16)} Stored in this browser only. Use non-sensitive data.</small>`,
+    <small class="local">${icon('shield', 16)} ${temporary || storageIssue ? 'In memory only. Export before closing.' : 'Saved in this browser profile. Use non-sensitive examples.'}</small>
+    ${temporary || storageIssue ? '' : temporaryLink}`,
   )
 }
 async function importCSV(file) {
   if (!file) return
+  const version = ++importVersion
+  const currentImport = () => modal.open && version === importVersion && area === el('drop')
   const area = el('drop'),
     start = modal.querySelector('[data-action="start"]')
   importRows = []
   start.disabled = true
   try {
     if (file.size > 1000000) throw Error('File too large. Use a CSV up to 1 MB.')
-    const text = await file.text()
-    if (area !== el('drop')) return
+    const bytes = await file.arrayBuffer()
+    if (!currentImport()) return
+    let text
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    } catch {
+      throw Error('Save the file as a UTF-8 CSV and try again.')
+    }
     importRows = parseCSV(text)
     area.querySelector('b').textContent =
       importRows.length + ' ' + (importRows.length === 1 ? 'pair' : 'pairs') + ' ready · ' + file.name
     if (!runName.trim()) el('run-name').value = runName = file.name.replace(/\.csv$/i, '').slice(0, 80)
     el('form-error').textContent = ''
   } catch (error) {
-    if (area !== el('drop')) return
+    if (!currentImport()) return
     area.querySelector('b').textContent = 'Choose another CSV'
     el('form-error').textContent = error.message
   } finally {
-    start.disabled = false
+    if (currentImport()) start.disabled = false
   }
 }
 function startReview() {
@@ -709,7 +751,7 @@ document.addEventListener('click', async (event) => {
     if (!runs.length) runs.push(evaluation('Campus assistant', examples, true))
     activate(active === removed ? runs[0] : active)
     notify('Evaluation removed')
-  } else commands[name]?.()
+  } else if (Object.hasOwn(commands, name)) commands[name]()
 })
 
 document.addEventListener('input', ({ target }) => {
@@ -778,13 +820,31 @@ document.addEventListener('keydown', (event) => {
 })
 // Refresh other tabs when a score or the active workspace changes in this browser.
 window.addEventListener('storage', (event) => {
-  if (event.key !== key || !event.newValue || privateMode) return
-  const updated = JSON.parse(event.newValue)
+  if (temporary || storageIssue || (event.key !== key && event.key !== null)) return
+  let updated
+  try {
+    if (event.storageArea !== localStorage) return
+    const raw = localStorage.getItem(key)
+    if (raw === null) {
+      active = evaluation('Campus assistant', examples, true)
+      runs = [active]
+      showingReport = openNote = false
+      filter = reportFilter = 'All'
+      if (modal.open) modal.close()
+      render(false)
+      return
+    }
+    updated = readWorkspace(raw)
+  } catch {
+    storageIssue = invalidData
+    updateStorageStatus()
+    return
+  }
   const open = updated.runs.find((run) => run.id === active.id)
   const previous = current()
   runs = updated.runs
   if (open && !open.revealed) {
-    open.current = active.current
+    open.current = Math.min(active.current, open.rows.length - 1)
   }
   active = open || runs[0]
   showingReport = active.revealed
@@ -800,3 +860,4 @@ window.addEventListener('storage', (event) => {
 })
 save()
 render(false)
+if (temporary) newRun()
