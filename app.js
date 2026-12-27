@@ -1,7 +1,7 @@
 // GitHub Pages serves a static document. Never initialize a workspace inside a frame.
 if (window.self !== window.top) {
-  document.body.replaceChildren('Open Tandem in its own tab to review responses.')
-  throw new Error('Tandem requires a top-level window.')
+  document.body.replaceChildren('Open TallyVeil in its own tab to review responses.')
+  throw new Error('TallyVeil requires a top-level window.')
 }
 const icons = {
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
@@ -114,7 +114,7 @@ function action(name, label, content, extra = '') {
 }
 function header() {
   el('top').innerHTML = `
-    <div class="brand"><img src="./tandem.svg" width="35" height="35" alt="">Tandem</div>
+    <div class="brand"><img src="./tallyveil.svg" width="35" height="35" alt="">TallyVeil</div>
     <button data-action="library" class="picker" aria-label="Evaluations, current: ${esc(active.name)}">
       ${icon('folder')}<span>${esc(active.name)}</span>${active.sample ? '<small class="pill">Sample</small>' : ''}${icon('down', 15)}
     </button>
@@ -698,7 +698,7 @@ const commands = {
     runs.unshift(run)
     activate(run)
   },
-  template: () => download('Tandem template.csv', csvFile([fields, examples[0]])),
+  template: () => download('TallyVeil template.csv', csvFile([fields, examples[0]])),
   'csv-mode': () => {
     inputMode = 'CSV'
     editor()

@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 const files = new Map([
   ['/', 'text/html'], ['/index.html', 'text/html'], ['/app.js', 'text/javascript'],
-  ['/data.js', 'text/javascript'], ['/style.css', 'text/css'], ['/tandem.svg', 'image/svg+xml'],
+  ['/data.js', 'text/javascript'], ['/style.css', 'text/css'], ['/tallyveil.svg', 'image/svg+xml'],
   ['/fonts/inter.woff2', 'font/woff2'],
 ])
 const port = Number(process.argv[2] || 5180)
@@ -13,4 +13,4 @@ createServer((req,res) => {
   const file = new URL(path === '/' ? 'index.html' : '.' + path,import.meta.url)
   res.writeHead(200, {'Content-Type':files.get(path), 'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
   res.end(readFileSync(file))
-}).listen(port, '127.0.0.1', () => console.log('Tandem at http://127.0.0.1:' + port + '/'))
+}).listen(port, '127.0.0.1', () => console.log('TallyVeil at http://127.0.0.1:' + port + '/'))
