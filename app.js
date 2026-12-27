@@ -4,6 +4,7 @@ if (window.self !== window.top) {
   throw new Error('Tandem requires a top-level window.')
 }
 const icons = {
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
   add: 'M12 5v14M5 12h14',
   down: 'm6 9 6 6 6-6',
   right: 'm9 6 6 6-6 6',
@@ -50,6 +51,7 @@ let runs = [],
   active,
   showingReport = false,
   filter = 'All',
+  searchText = '',
   reportFilter = 'All',
   openNote = false
 let toastTimer,
@@ -121,8 +123,10 @@ function header() {
     <button data-action="new" class="button dark" aria-label="New evaluation">${icon('add')}<span>New evaluation</span></button>`
 }
 function entries() {
+  const query = searchText.trim().toLowerCase()
   return active.rows
     .map((row, i) => ({ row, i }))
+    .filter(({ row }) => !query || [row.title, row.question].some(text => text.toLowerCase().includes(query)))
     .filter(
       ({ row }) =>
         filter === 'All' ||
@@ -141,24 +145,27 @@ function navigation() {
     </div>
     <div class="flex progress-text"><span>${done} of ${total} reviewed</span><span>${pct}%</span></div>
     <progress value="${done}" max="${total}" aria-label="Reviewed pairs"></progress>
-    ${filter === 'All' ? '' : `<button class="pill reset" data-action="reset-filter">${filter} ${icon('x', 14)}</button>`}
+    <label class="find">${icon('search', 16)}<input type="search" class="queue-search" placeholder="Search questions" aria-label="Search questions" maxlength="120" autocomplete="off" spellcheck="false" value="${esc(searchText)}"><kbd aria-hidden="true">/</kbd></label>
+    ${filter === 'All' ? '' : `<button class="pill reset" data-action="reset-filter">${esc(filter)} ${icon('x', 14)}</button>`}
     </div>
-    <nav class="queue-list" aria-label="Questions">${
-      entries()
-        .map(
-          ({ row, i }) => `
-      <button data-go="${i}" title="${esc(row.title)}" ${!showingReport && i === active.current ? 'aria-current="step"' : ''}>
-      <span class="number">${String(i + 1).padStart(2, '0')}</span><span class="truncate">${esc(row.title)}</span>
-      ${row.flagged ? `<span class="flag-icon" aria-label="Flagged">${icon('flag', 15)}</span>` : ''}
-      <span class="dot ${reviewed(row) ? 'done' : ''}" aria-label="${reviewed(row) ? 'Reviewed' : 'Pending'}">${reviewed(row) ? icon('check', 12) : ''}</span>
-      </button>`,
-        )
-        .join('') || '<p class="empty">No matching questions</p>'
-    }</nav>
+    <nav class="queue-list" aria-label="Questions">${queueItems()}</nav>
     <div class="queue-end">
       <button class="button results-btn ${showingReport ? 'active' : ''}" data-action="results">${icon('bars')} View results ${icon('right', 15)}</button>
       <button class="subtle" data-action="privacy">${icon('shield', 16)} <span class="save-label">${temporary || storageIssue ? 'In memory only' : 'Saved on this device'}</span></button>
     </div>`
+}
+function queueItems() {
+  return entries()
+        .map(
+          ({ row, i }) => `
+      <button data-go="${i}" title="${esc(row.title)}" ${!showingReport && i === active.current ? 'aria-current="step"' : ''}>
+      <span class="number">${String(i + 1).padStart(2, '0')}</span><span class="truncate">${esc(row.title)}</span>
+      ${row.note ? `<span class="has-note" aria-label="Has note">${icon('note', 14)}</span>` : ''}
+      ${row.flagged ? `<span class="flag-icon" aria-label="Flagged">${icon('flag', 15)}</span>` : ''}
+      <span class="dot ${reviewed(row) ? 'done' : ''}" aria-label="${reviewed(row) ? 'Reviewed' : 'Pending'}">${reviewed(row) ? icon('check', 12) : ''}</span>
+      </button>`,
+        )
+        .join('') || '<p class="empty" role="status">No matching questions</p>'
 }
 function refreshNav(scroll = false) {
   const offset = queue.querySelector('nav')?.scrollTop || 0
@@ -189,6 +196,7 @@ const current = () => active.rows[active.current]
 const answer = (row, i) => ((i === 0) !== row.flip ? row.oldText : row.newText)
 function card(row, i) {
   const letter = i ? 'B' : 'A'
+  const keys = i ? ['J', 'K', 'L'] : ['1', '2', '3']
   return `<section class="card answer ${i ? 'b' : 'a'}">
     <div class="flex">
       <h2>${rosette(i)}Response ${letter}</h2>
@@ -196,7 +204,7 @@ function card(row, i) {
     </div>
     <p class="body-text">${esc(answer(row, i))}</p>
     <div class="score" role="group" aria-label="Score response ${letter}">
-      ${levels.map((level, n) => `<button class="rating ${level}" data-rate="${i}-${n}" aria-pressed="${row.scores[i] === n}" title="${level} (${i ? ['J', 'K', 'L'][n] : n + 1})">${statusIcon(n)}${level}</button>`).join('')}
+      ${levels.map((level, n) => `<button class="rating ${level}" data-rate="${i}-${n}" aria-pressed="${row.scores[i] === n}" aria-keyshortcuts="${keys[n]}" title="${level} (${keys[n]})">${statusIcon(n)}${level}<kbd aria-hidden="true">${keys[n]}</kbd></button>`).join('')}
     </div>
   </section>`
 }
@@ -207,7 +215,7 @@ function review() {
   const row = current()
   return `${queueOpener()}
     <div class="flex heading">
-      <h1>Blind review</h1>
+      <div class="review-title"><h1>Blind review</h1><span>${icon('eye', 15)} Versions hidden</span></div>
       <div class="tools">
         <button class="button flag" data-action="flag" aria-label="${row.flagged ? 'Flagged' : 'Flag'}" aria-pressed="${row.flagged}">${icon('flag', 16)}<span>${row.flagged ? 'Flagged' : 'Flag'}</span></button>
         <div class="stepper">
@@ -218,6 +226,9 @@ function review() {
       </div>
     </div>
     <section class="card prompt">
+      <svg class="contours" viewBox="0 0 380 124" aria-hidden="true" fill="none">
+        ${Array.from({length: 24}, (_, n) => `<path d="M0 ${88+n*2} C130 ${108-n*4}, 152 ${-68+n*5}, 262 ${14+n*3} S380 ${22+n*3}, 420 ${-58+n*4}"/>`).join('')}
+      </svg>
       <div class="flex">
         <h2>${icon('message', 18)}User prompt</h2>
         ${action('copy-question', 'Copy user prompt', icon('copy', 17))}
@@ -228,7 +239,7 @@ function review() {
       </div>
     </section>
     <div class="flex pair-head">
-      <span>${icon('eye', 17)} Versions hidden</span>
+      <span class="score-hint" role="status"></span>
       <button class="subtle" data-action="guide">${icon('guide', 17)} Scoring guide</button>
     </div>
     <div class="answers">${card(row, 0)}${card(row, 1)}</div>
@@ -246,6 +257,12 @@ function review() {
 }
 function updateActions() {
   const all = complete(active)
+  const missing = current().scores.filter(score => score === null).length
+  const hint = main.querySelector('.score-hint')
+  hint.classList.toggle('ready', !missing)
+  hint.textContent = missing === 2 ? 'Score both responses' : missing === 1
+    ? 'Score response ' + (current().scores[0] === null ? 'A' : 'B')
+    : all ? 'All pairs scored' : 'Both responses scored'
   const advance = main.querySelector('[data-action="advance"]')
   advance.innerHTML = (all ? 'Review results' : 'Save & next') + icon('arrow')
   main.querySelector('[data-action="skip"]').hidden = reviewed(current()) || active.rows.length === 1
@@ -426,6 +443,7 @@ function showResults() {
   }
 }
 function activate(run) {
+  searchText = ''
   active = run
   filter = reportFilter = 'All'
   showingReport = active.revealed
@@ -481,6 +499,7 @@ function shortcuts() {
       ['Score B · Fail, Partial, Pass', ['J', 'K', 'L']],
       ['Flag or unflag', ['F']],
       ['Add a note', ['N']],
+      ['Search questions', ['/']],
       ['Previous or next pair', ['←', '→']],
       ['Save & next', ['Enter']],
       ['Show shortcuts', ['?']],
@@ -631,6 +650,7 @@ const commands = {
   advance: () => advance(),
   skip: () => advance(true),
   resume: () => {
+    searchText = ''
     filter = 'All'
     go(active.rows.findIndex((row) => !reviewed(row)))
   },
@@ -755,8 +775,21 @@ document.addEventListener('click', async (event) => {
 })
 
 document.addEventListener('input', ({ target }) => {
+  if (target.matches('.queue-search')) {
+    searchText = target.value
+    document.querySelectorAll('.queue-search').forEach(field => {
+      if (field !== target) field.value = searchText
+    })
+    document.querySelectorAll('.queue-list').forEach(list => {
+      list.innerHTML = queueItems()
+      list.scrollTop = 0
+    })
+    return
+  }
   if (target.id === 'note') {
+    const hadNote = Boolean(current().note)
     current().note = target.value
+    if (hadNote !== Boolean(current().note)) refreshNav()
     save()
   }
   if (target.id === 'run-name') runName = target.value
@@ -792,6 +825,12 @@ modal.addEventListener('click', (event) => {
   }
 })
 document.addEventListener('keydown', (event) => {
+  if (event.target.matches('.queue-search') && event.key === 'Enter' && !event.isComposing) {
+    event.preventDefault()
+    const match = entries()[0]
+    if (match) go(match.i)
+    return
+  }
   if (
     modal.open ||
     event.altKey ||
@@ -802,6 +841,12 @@ document.addEventListener('keydown', (event) => {
   )
     return
   const k = event.key.toLowerCase()
+  if (k === '/' && (!modal.open || dialogType === 'queue')) {
+    event.preventDefault()
+    if (!queue.offsetWidth) commands.queue()
+    ;(modal.open ? modal : queue).querySelector('.queue-search').select()
+    return
+  }
   if (k === '?') return shortcuts()
   if (showingReport) return
   if ('123jkl'.includes(k) && k.length === 1) {
@@ -826,6 +871,7 @@ window.addEventListener('storage', (event) => {
     if (event.storageArea !== localStorage) return
     const raw = localStorage.getItem(key)
     if (raw === null) {
+      searchText = ''
       active = evaluation('Campus assistant', examples, true)
       runs = [active]
       showingReport = openNote = false
