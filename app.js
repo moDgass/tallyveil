@@ -475,7 +475,7 @@ function report() {
       }
     </div>
     <button class="button" data-action="duplicate">${icon('copy')} Start a fresh review</button>
-    <p class="expert-note">Want a second opinion? <a class="expert-link" href="https://tallyveil.shadydish513.chatgpt.site/#how" target="_blank" rel="noopener noreferrer">Mohamed’s $99 review</a> covers 20 replies, a score for each and suggested prompt or code changes. You choose what to send.</p>`
+    <p class="expert-note">Want a second opinion? <a class="expert-link" href="https://tallyveil.pages.dev/#how" target="_blank" rel="noopener noreferrer">Mohamed’s chatbot review</a> covers 20 replies, a score for each and suggested prompt or code changes. You choose what to send.</p>`
 }
 
 function popup(type, title, html) {

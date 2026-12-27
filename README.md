@@ -14,7 +14,7 @@ Did a prompt change improve your chatbot’s answers? TallyVeil shuffles the old
 
 Grades save in this browser as you click. Before revealing results, select a different grade to change it or click the selected grade again to clear it. [Practice without saving](https://modgass.github.io/tallyveil/?temporary=sample) to try a fresh sample that resets on reload and leaves saved reviews untouched.
 
-For a personal review, [Mohamed Gassama’s $99 service](https://tallyveil.shadydish513.chatgpt.site/) covers 20 replies across 10 questions, with specific fixes and tests to run afterward.
+[Mohamed Gassama’s chatbot review](https://tallyveil.pages.dev/) covers 20 replies across 10 questions, with specific fixes and tests to run afterward.
 
 ## Input format
 
