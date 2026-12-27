@@ -90,7 +90,7 @@ img {
   flex-shrink: 0;
 }
 :focus-visible {
-  outline: 3px solid #755bf88c;
+  outline: 3px solid #5134ce;
   outline-offset: 3px;
 }
 [hidden] {
@@ -191,7 +191,7 @@ select:not(.queue-filter) {
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  color: #777d91;
+  color: #595f75;
 }
 .icon-button:hover:not(:disabled) {
   color: var(--ink);
@@ -287,7 +287,7 @@ select:not(.queue-filter) {
   gap: 8px;
   margin: 18px 0 0;
   padding: 0 10px;
-  color: #73798e;
+  color: #565c71;
   background: #f8f9fc;
   border: 1px solid #e1e4ee;
   border-radius: 9px;
@@ -420,7 +420,7 @@ progress::-moz-progress-bar {
 .number {
   font-size: 12px;
   font-weight: 530;
-  color: #9296a7;
+  color: #595f75;
   font-variant-numeric: tabular-nums;
 }
 [aria-current] .number {
@@ -548,7 +548,7 @@ main {
   text-align: center;
 }
 .stepper > span span {
-  color: #9398ab;
+  color: #53596f;
   margin: 0 3px;
 }
 .stepper button {
@@ -1626,3 +1626,17 @@ details[open] summary > svg {
 .expert-link { color: var(--violet-dark); text-underline-offset: 3px; font-weight: 560; }
 .expert-note { color: var(--muted); font-size: 13px; margin: 22px 0 0; max-width: 65ch; }
 @media print { .expert-note { display:none; } }
+.shortcut-pref {display:flex;align-items:center;gap:10px;margin-block:18px;font-size:14px;cursor:pointer}
+.shortcut-pref input {width:20px;height:20px;accent-color:#5239c7}
+:focus-visible {outline:3px solid #4125b2;outline-offset:3px;box-shadow:0 0 0 3px white}
+html{scroll-padding-top:calc(var(--top) + 10px)}
+.find:focus-within,.filter:focus-within{outline:3px solid #4125b2;outline-offset:2px}
+input::placeholder,textarea::placeholder,.find .queue-search::placeholder{color:#565c72;opacity:1}
+.tv-control{font-weight:570}
+.tv-links{position:relative}
+.tv-links .tv-control,.tv-links a,.tv-links button{color:#402899}
+.shortcut-pref input{appearance:auto;padding:0}
+button:focus-visible{scroll-margin-block:13px}
+.tv-notice{scroll-margin-top:6px}
+.tv-feedback{font-size:14px}
+@media print { .tv-notice,.tv-links,.tv-feedback{display:none!important} }

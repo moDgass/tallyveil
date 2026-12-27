@@ -12,7 +12,7 @@ Did a prompt change improve your chatbot’s answers? TallyVeil shuffles the old
 4. After scoring every pair, choose **Review results** and check your flags. **Reveal results** locks the scores and shows the version labels.
 5. Inspect the changes, print a summary or export all scores, answers and notes as a CSV.
 
-Grades save in this browser as you click. Before revealing results, select a different grade to change it or click the selected grade again to clear it. [Practice without saving](https://modgass.github.io/tallyveil/?temporary=sample) to try a fresh sample that resets on reload and leaves saved reviews untouched.
+Choose **Allow autosave** to save grades in this browser or resume earlier work. Otherwise changes last for the current tab only. Before revealing results, select a different grade to change it or click the selected grade again to clear it. [Practice without saving](https://modgass.github.io/tallyveil/?temporary=sample) to try a fresh sample that resets on reload and leaves saved reviews untouched.
 
 [Mohamed Gassama’s chatbot review](https://tallyveil.pages.dev/) covers 20 replies across 10 questions, with specific fixes and tests to run afterward.
 
@@ -22,7 +22,9 @@ Use a UTF-8 CSV with the columns `Question`, `Expected behavior`, `Old answer` a
 
 ## Privacy
 
-The app works with answers you supply. It doesn't call a model or upload reviews. It saves them in your browser’s local storage, which is accessible to other people using that profile and to scripts on the same web origin. Use non-sensitive examples. Export your results before clearing browser data.
+The app works with answers you supply. It doesn't call a model or upload reviews. With permission it saves them in local storage, accessible to other people using that profile and scripts on the same web origin. Use fictional examples. **Cookie settings** changes the preference. **Delete local data** erases the saved reviews and preference for this origin and browser profile after confirmation. Export any results you want to keep first.
+
+The [Cloudflare app](https://tallyveil.pages.dev/app) and GitHub Pages store data separately. Read the [privacy policy](https://tallyveil.pages.dev/privacy) and [cookie policy](https://tallyveil.pages.dev/cookies) for details.
 
 ## Local use
 

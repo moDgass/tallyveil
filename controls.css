@@ -1,0 +1,18 @@
+.tv-notice,.tv-links,.tv-feedback {font: 500 14px/1.55 Inter,system-ui,sans-serif;letter-spacing:normal;color:#33334c}
+.tv-notice{background:#f3f1ff;border-bottom:1px solid #c8c2e4;padding:13px max(5%,calc((100% - 1190px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px 32px}
+.tv-notice[hidden]{display:none}
+.tv-choice-copy{max-width:82ch}
+.tv-choice-copy strong{color:#241a59;margin-right:5px}
+.tv-notice a,.tv-links a,.tv-links button,.tv-control{color:#4832ab;text-decoration:underline;text-underline-offset:3px}
+.tv-choices{display:flex;gap:9px;flex-shrink:0}
+.tv-choices button{font:inherit;color:#382790;background:#fff;border:1px solid #7561c1;border-radius:9px;min-height:42px;flex:1;white-space:nowrap;padding:7px 14px;cursor:pointer}
+.tv-choices button:hover{background:#e6e2fb}
+.tv-links{display:flex;gap:8px 17px;flex-wrap:wrap;align-items:center;justify-content:center;padding:18px max(4%,calc((100% - 1120px)/2));background:white;border-top:1px solid #dedcec}
+.tv-links a,.tv-links button,.tv-control{display:inline-flex;align-items:center;text-align:start;min-height:32px;font:inherit;padding:0;border:0;background:none;cursor:pointer}
+.tv-links a:hover,.tv-links button:hover,.tv-control:hover{color:#241457;text-decoration-thickness:2px}
+.tv-links .tv-owner{width:100%;text-align:center;font-size:14px}
+.tv-feedback:not(:empty){position:fixed;inset:auto 12px 12px;z-index:15;max-width:45em;width:fit-content;margin:auto;border-radius:12px;padding:12px 18px;background:#29254b;color:white;pointer-events:none}
+.tv-links :focus-visible,.tv-notice :focus-visible,.tv-control:focus-visible{outline:3px solid #4927c2;outline-offset:3px}
+@media(max-width:950px){.tv-notice{flex-direction:column;align-items:start;gap:9px}.tv-choice-copy{max-width:none}}
+@media(max-width:520px){.tv-notice{padding:12px 4%;font-size:13px}.tv-choices{width:100%;gap:6px}.tv-choices button{padding:5px;white-space:normal}.tv-links{gap:6px 14px;font-size:13px}}
+@media print{.tv-links,.tv-notice,.tv-feedback{display:none!important}}

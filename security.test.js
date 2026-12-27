@@ -53,5 +53,5 @@ test('production asset integrity matches the published files and policy',()=>{
   for (const directive of ['connect-src','frame-src','form-action','base-uri','object-src']) {
     assert.ok(html.includes(directive+" 'none'"))
   }
-  assert.equal(html.match(/integrity="sha384-/g).length,3)
+  assert.equal(html.match(/integrity="sha384-/g).length,5)
 })

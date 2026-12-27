@@ -67,12 +67,16 @@ let toastTimer,
   inputMode = 'CSV',
   runName = ''
 const params = new URLSearchParams(location.search)
-const temporary = params.has('temporary')
+const privateTab = params.has('temporary')
+let temporary = privateTab || !tvConsent.allowed()
+let unsavedChanges = false
+let characterKeys = true
+if (privateTab) document.querySelectorAll('.tv-links [data-choices],.tv-links [data-clear-local]').forEach(button=>button.hidden=true)
 const practice = params.get('temporary') === 'sample'
 let differences = false
 let undoStack = []
 let checkFlags = false
-const saveLabel = () => temporary ? 'Temporary' : storageIssue ? 'Not saved' : 'Autosave on'
+const saveLabel = () => temporary ? (privateTab ? 'Temporary' : 'Autosave off') : storageIssue ? 'Not saved' : 'Autosave on'
 let storageIssue = ''
 let importVersion = 0
 const invalidData = 'Saved data could not be validated. It was left untouched. This tab is in memory only.'
@@ -90,6 +94,7 @@ if (!temporary) {
     storageIssue = typeof raw === 'string' ? invalidData : unavailable
   }
 }
+const newWorkspace = !active
 if (!active) {
   active = evaluation('Campus assistant', examples, true)
   runs.push(active)
@@ -97,14 +102,16 @@ if (!active) {
 showingReport = active.revealed
 
 function updateStorageStatus() {
-  const message = temporary ? 'Temporary workspace. Reloading or closing this tab clears your work.' : storageIssue
+  const message = privateTab ? 'Temporary workspace. Reloading or closing this tab clears your work.' : storageIssue
   el('storage-warning').hidden = !message
   el('storage-warning').textContent = message
   for (const label of document.querySelectorAll('.save-label')) label.textContent = saveLabel()
-  document.body.classList.toggle('memory-only', !!message)
+  document.body.classList.toggle('memory-only', temporary || !!message)
   updateSaveHelp()
 }
 function save() {
+  if (!privateTab && !temporary && !tvConsent.allowed()) temporary = true
+  unsavedChanges = temporary || !!storageIssue
   if (!temporary && !storageIssue) {
     try {
       localStorage.setItem(key, JSON.stringify({ runs, active: active.id }))
@@ -130,7 +137,7 @@ function statusButton(){
 function header() {
   el('top').innerHTML = `
     <div class="brand"><img src="./tallyveil.svg" width="35" height="35" alt="">TallyVeil</div>
-    <button data-action="library" class="picker" aria-label="Evaluations, current: ${esc(active.name)}">
+    <button data-action="library" class="picker" title="Manage evaluations" aria-haspopup="dialog">
       ${icon('folder')}<span>${esc(active.name)}</span>${active.sample ? '<small class="pill">Sample</small>' : ''}${icon('down', 15)}
     </button>
     <div class="grow"></div>
@@ -478,11 +485,16 @@ function report() {
     <p class="expert-note">Want a second opinion? <a class="expert-link" href="https://tallyveil.pages.dev/#how" target="_blank" rel="noopener noreferrer">Mohamed’s chatbot review</a> covers 20 replies, a score for each and suggested prompt or code changes. You choose what to send.</p>`
 }
 
+let modalCaller
 function popup(type, title, html) {
+  if (!modal.open) modalCaller=document.activeElement
   dialogType = type
   modal.innerHTML = `<div class="flex modal-head"><h2 id="dialog-heading">${esc(title)}</h2>${action('close', 'Close', icon('x', 21))}</div>${html}`
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
+  const heading=el('dialog-heading')
+  heading.tabIndex=-1
+  heading.focus({preventScroll:true})
 }
 function close() {
   modal.close()
@@ -495,6 +507,10 @@ modal.addEventListener('close', () => {
   runName = ''
   dialogType = ''
   modal.replaceChildren()
+  if (document.activeElement===document.body) {
+    const target=modalCaller?.isConnected && modalCaller!==document.body ? modalCaller : main
+    target.focus({preventScroll:true})
+  }
 })
 function showResults() {
   if (active.revealed) {
@@ -599,7 +615,8 @@ function shortcuts() {
           `<div>${label}<span>${keys.map((k) => '<kbd>' + k + '</kbd>').join('')}</span></div>`,
       )
       .join('')}</div>
-  <p>Review shortcuts pause while you type or use a dialog.</p>`,
+  <label class="shortcut-pref"><input type="checkbox" id="character-keys" ${characterKeys?'checked':''}> Enable single-character shortcuts in this tab</label>
+  <p>Review shortcuts pause while you type or use a dialog. Turn off letter, number and punctuation shortcuts if they conflict with your assistive technology.</p>`,
   )
 }
 const temporaryLink = '<a class="temporary" href="?temporary" target="_blank" rel="noopener noreferrer">Open a temporary workspace</a>'
@@ -615,7 +632,8 @@ function privacy() {
       ? '<p>New changes stay in this tab only. Reloading or closing it clears them. Export your completed results before leaving.</p>'
       : '<p>Each grade, flag and note saves as you work. Return in this browser profile to pick up where you left off. You can clear a grade by selecting it again before revealing results.</p>'+
         '<div class="practice-box">'+practiceLink()+'<p>Open a fresh campus sample in a new tab. Closing or refreshing it discards the practice grades and leaves saved reviews alone.</p>'+temporaryLink+'</div>'}
-    <p>Use non-sensitive examples. Anyone using this browser profile and other pages on the same origin can read saved reviews. Clearing site data removes local copies. Exported files include answers and notes.</p>
+    ${privateTab?'':'<p><button class="tv-control" data-choices>Cookie and autosave settings</button> · <button class="tv-control" data-clear-local>Delete local data</button></p>'}
+    <p>Use fictional or public examples. Keep names, account details and children’s information out of reviews. Anyone using this browser profile and scripts on this site can read saved reviews. Exported files include answers and notes.</p>
     <div class="modal-actions"><button class="button" data-action="library">Manage evaluations</button><button class="button primary" data-action="duplicate">Start a fresh review</button></div>
     <p class="local">A fresh review creates a copy with the same questions and no grades, flags or notes. The original stays in your list.</p>`,
   )
@@ -948,7 +966,11 @@ modal.addEventListener('click', (event) => {
       close()
   }
 })
+document.addEventListener('change',e=>{
+  if(e.target.id==='character-keys') characterKeys=e.target.checked
+})
 document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.isComposing || (!characterKeys && event.key.length===1)) return
   if (!modal.open && !showingReport && undoStack.length && (event.ctrlKey || event.metaKey) &&
     !event.shiftKey && !event.altKey && event.key.toLowerCase()==='z' &&
     !event.target.matches('textarea,input,select,[contenteditable]')) {
@@ -995,7 +1017,16 @@ document.addEventListener('keydown', (event) => {
 })
 // Refresh other tabs when a score or the active workspace changes in this browser.
 window.addEventListener('storage', (event) => {
-  if (temporary || storageIssue || (event.key !== key && event.key !== null)) return
+  if (privateTab || (event.key !== key && event.key !== null)) return
+  if (event.newValue === null && (event.key === key || event.key === null)) {
+    if (!temporary || storageIssue) {
+      temporary=true
+      storageIssue=''
+      clearWorkspaceView()
+    }
+    return
+  }
+  if(temporary || storageIssue || !tvConsent.allowed()) return
   let updated
   try {
     if (event.storageArea !== localStorage) return
@@ -1042,6 +1073,46 @@ window.addEventListener('storage', (event) => {
     el('note').setSelectionRange(caret, caret)
   }
 })
-save()
+function clearWorkspaceView(){
+  undoStack=[]
+  importVersion++
+  manualRows=[]
+  importRows=[]
+  searchText=runName=''
+  differences=checkFlags=showingReport=openNote=unsavedChanges=false
+  filter=reportFilter='All'
+  if (modal.open) modal.close()
+  active=evaluation('Campus assistant',examples,true)
+  runs=[active]
+  updateStorageStatus()
+  render(false)
+}
+// Preserve work created before opt-in. Never silently replace an earlier workspace.
+tvConsent.changed=(mode,otherTab)=>{
+  if(privateTab) return
+  if(mode!=='allow'){
+    temporary=true
+    updateStorageStatus()
+    if(!modal.open) refreshNav(true)
+    return
+  }
+  if(otherTab || !temporary) return
+  let previous
+  try {previous=localStorage.getItem(key)}
+  catch {storageIssue=unavailable; updateStorageStatus(); return}
+  if(previous!==null) {
+    if(!unsavedChanges || window.confirm('Open your earlier saved reviews? This will discard changes made in this tab while autosave was off. Cancel keeps this tab unsaved.')) location.reload()
+    else {notify('This tab stays unsaved. Your previous reviews remain stored.'); return false}
+    return
+  }
+  temporary=false
+  storageIssue=''
+  // Persist the shuffled sample order at opt-in so all tabs share its identity.
+  save()
+  updateStorageStatus()
+  if(!modal.open) refreshNav(true)
+}
+if(!temporary && !storageIssue && newWorkspace) save()
+else updateStorageStatus()
 render(false)
-if (temporary && !practice) newRun()
+if (privateTab && !practice) newRun()

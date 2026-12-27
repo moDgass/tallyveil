@@ -17,9 +17,11 @@
     <meta property="og:image" content="https://modgass.github.io/assets/tallyveil-review.png" />
     <meta property="og:image:alt" content="TallyVeil showing two anonymized chatbot answers and scoring controls." />
     <link rel="icon" href="./tallyveil.svg" />
-    <link rel="stylesheet" href="./style.css?v=8221a9e17364af62" integrity="sha384-giGp4XNkr2JDRlLVoFjVk7zfh3vLxFUq6Bo9PSGZI1Z2myLCV8fwz/epIT0DQxnB" />
+    <link rel="stylesheet" href="./style.css?v=ae26355d04e856c3" integrity="sha384-riY1XQToVsOkMj9TBWZNxQQYib6GoG/ygj/WmGKzGyzyXvACWOvTGJqUiZ2cN+PP" />
+    <link rel="stylesheet" href="./controls.css?v=cf305cbfee1a7056" integrity="sha384-zzBcv+4acFaN+Cf7wrPDSSG2mFh7s8Knutjrx9Duno6vY8rvZ60vqWvg5q4ZmlWw" />
+    <script defer src="./controls.js?v=c98ab6cad895793d" integrity="sha384-yYq2ytiVeT0pLwDckBmqWqxWWZYZpE4JkE3O5DFtSXVVhzVPBamQKMwDLr8483HN"></script>
     <script defer src="./data.js?v=6d429baca9b330c2" integrity="sha384-bUKbrKmzMMJQ+se+p0JWxnuBVpKNmwVB1qjuTeDNlJsj0muKceuOuXM7WuiprOs2"></script>
-    <script defer src="./app.js?v=37e78b48d0784fa8" integrity="sha384-N+eLSNB4T6iYkjVsuQNJvlsc4cdgHG+r6VmEr4h7naNqe7NAhGjPRslImcPZzTnN"></script>
+    <script defer src="./app.js?v=da52e166205585a4" integrity="sha384-2lLhZiBVhaSzj9XziFIAtig5IZNqwcNuaJbJIPg3UP7HVJ7BGE+U5I/vesAinfx9"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to review</a>
@@ -29,6 +31,18 @@
       <aside id="queue" aria-label="Review queue"></aside>
       <main id="main" tabindex="-1"></main>
     </div>
+    <footer class="tv-links" aria-label="Privacy and support">
+      <button type="button" data-choices>Cookie settings</button>
+      <button type="button" data-clear-local>Delete local data</button>
+      <button type="button" data-action="shortcuts">Keyboard options</button>
+      <a href="https://tallyveil.pages.dev/privacy" target="_blank" rel="noopener noreferrer">Privacy</a>
+      <a href="https://tallyveil.pages.dev/terms" target="_blank" rel="noopener noreferrer">Terms</a>
+      <a href="https://tallyveil.pages.dev/refunds" target="_blank" rel="noopener noreferrer">Refunds</a>
+      <a href="https://tallyveil.pages.dev/cookies" target="_blank" rel="noopener noreferrer">Cookies</a>
+      <a href="https://tallyveil.pages.dev/data" target="_blank" rel="noopener noreferrer">Data requests</a>
+      <a href="https://tallyveil.pages.dev/unsubscribe" target="_blank" rel="noopener noreferrer">Unsubscribe</a>
+      <span class="tv-owner">TallyVeil by Mohamed Gassama · <a href="mailto:bazerkerutd@gmail.com">bazerkerutd@gmail.com</a></span>
+    </footer>
     <dialog aria-labelledby="dialog-heading" id="modal"></dialog>
     <div id="toast" role="status"></div>
     <noscript>Enable JavaScript to compare responses locally in TallyVeil.</noscript>

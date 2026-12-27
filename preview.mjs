@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 const files = new Map([
   ['/', 'text/html'], ['/index.html', 'text/html'], ['/app.js', 'text/javascript'],
+  ['/controls.css', 'text/css'], ['/controls.js','text/javascript'],
   ['/data.js', 'text/javascript'], ['/style.css', 'text/css'], ['/tallyveil.svg', 'image/svg+xml'],
   ['/fonts/inter.woff2', 'font/woff2'],
 ])

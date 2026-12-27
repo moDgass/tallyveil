@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const path = name => new URL(name, import.meta.url)
 const original = readFileSync(path('index.html'), 'utf8')
 let page = original
-for (const name of ['app.js','data.js','style.css']) {
+for (const name of ['app.js','data.js','style.css','controls.js','controls.css']) {
   const digest = createHash('sha384').update(readFileSync(path(name))).digest('base64')
   const match = new RegExp('"' + '\\./' + name.replace('.', '\\.') + '(?:\\?v=[a-f0-9]+)?"(?: integrity="[^"]*")?', 'g')
   if (page.match(match)?.length !== 1) throw Error('Missing or duplicate reference to ' + name)
