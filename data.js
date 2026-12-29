@@ -193,6 +193,13 @@ function readWorkspace(raw) {
           !Array.isArray(row.scores) || row.scores.length !== 2 ||
           !row.scores.every(n => n === null || (Number.isInteger(n) && n >= 0 && n <= 2))) invalid()
     }
+    for (const row of run.rows) {
+      const f=row.follow
+      if (f===undefined)continue
+      if(!run.revealed||result(row).newScore===2||typeof f?.critical!=='boolean'||
+        typeof f.fix!=='string'||f.fix.length>3000||typeof f.reply!=='string'||f.reply.length>12000||
+        ![null,0,1,2].includes(f.grade)||(!f.reply.trim()&&f.grade!==null))invalid()
+    }
     if (run.revealed && (!complete(run) || !timestamp(run.finished))) invalid()
   }
   if (!ids.has(saved.active)) invalid()
@@ -227,9 +234,10 @@ function evaluation(name, rows, sample = false) {
 
 function reportCSV(run) {
   if (!run.revealed || !complete(run)) throw Error('Finish the review first.')
+  const extra=run.rows.some(row=>row.follow)
   return csvFile([
-    [...fields, 'Old score', 'New score', 'Change', 'Flagged', 'Note'],
-    ...run.rows.map((row) => {
+    [...fields, 'Old score', 'New score', 'Change', 'Flagged', 'Note',...(extra?['Case ID','Critical','Suggested change','Revised reply','Retest grade']:[])],
+    ...run.rows.map((row,i) => {
       const { oldScore, newScore, outcome } = result(row)
       return [
         row.title,
@@ -242,6 +250,8 @@ function reportCSV(run) {
         outcome,
         row.flagged ? 'Yes' : 'No',
         row.note,
+        ...(extra?[run.id+'-'+String(i+1).padStart(2,'0'), row.follow?.critical?'Yes':'No',
+         row.follow?.fix||'',row.follow?.reply||'',levels[row.follow?.grade]||'']:[]),
       ]
     }),
   ])

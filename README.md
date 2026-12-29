@@ -1,6 +1,6 @@
 # TallyVeil
 
-[Try TallyVeil](https://modgass.github.io/tallyveil/) · [Mohamed Gassama’s portfolio](https://modgass.github.io/)
+[Try TallyVeil](https://tallyveil.pages.dev/app) · [GitHub Pages copy](https://modgass.github.io/tallyveil/) · [Mohamed Gassama’s portfolio](https://modgass.github.io/)
 
 Did a prompt change improve your chatbot’s answers? TallyVeil shuffles the old and new answers for each question so you can score them before seeing which is which.
 
@@ -11,6 +11,9 @@ Did a prompt change improve your chatbot’s answers? TallyVeil shuffles the old
 3. Choose **Highlight differences** to compare wording. Flag uncertain pairs or add notes. **Continue** moves to the next pair.
 4. After scoring every pair, choose **Review results** and check your flags. **Reveal results** locks the scores and shows the version labels.
 5. Inspect the changes, print a summary or export all scores, answers and notes as a CSV.
+6. Review failed and partially correct answers. Flag any critical issues, record a proposed fix and grade the revised reply separately. The original scores and pass rates stay locked.
+
+In the [fictional store example](https://modgass.github.io/tallyveil/?temporary=release), the pass rate improves but a refund promise still breaks the store’s policy. Select **Review issue** to test the revised response. A passing retest resolves that case only. Choose **Export retest CSV** to run another blind comparison through **New evaluation**. The CSV includes the review details, even though the scoring view hides them.
 
 Choose **Allow autosave** to save grades in this browser or resume earlier work. Otherwise changes last for the current tab only. Before revealing results, select a different grade to change it or click the selected grade again to clear it. [Practice without saving](https://modgass.github.io/tallyveil/?temporary=sample) to try a fresh sample that resets on reload and leaves saved reviews untouched.
 

@@ -3,8 +3,28 @@ const assert = require('node:assert/strict')
 const {execFileSync} = require('node:child_process')
 const {readFileSync} = require('node:fs')
 const {join} = require('node:path')
-const {examples,evaluation,readWorkspace,parseCSV,csvFile} = require('./data')
+const {examples,evaluation,readWorkspace,parseCSV,csvFile,reportCSV,breakdown} = require('./data')
 const header = 'Question,Expected,Old,New\n'
+
+test('only revealed failures can have a retest and the original pass rate stays locked',()=>{
+  const run = evaluation('Policy test',examples.slice(0,1))
+  const row = run.rows[0]
+  row.scores = row.flip ? [0,2] : [2,0]
+  const load = () => readWorkspace(JSON.stringify({active:run.id,runs:[run]}))
+  const original = breakdown(run.rows)
+  row.follow = {critical:true,fix:'Check final sale',reply:'Offer sizing help',grade:2}
+  assert.throws(load)
+  run.revealed = true
+  run.finished = Date.now()
+  assert.deepEqual(load().runs[0].rows[0].follow,row.follow)
+  assert.deepEqual(breakdown(run.rows),original)
+  assert.match(reportCSV(run),/"Check final sale","Offer sizing help","Pass"/)
+  row.follow.reply = ''
+  assert.throws(load)
+  row.follow.reply = 'Offer sizing help'
+  row.scores = [2,2]
+  assert.throws(load)
+})
 
 test('current and previous valid workspaces load, inconsistent scores and positions do not',()=>{
   const run = evaluation('First review', examples, true)

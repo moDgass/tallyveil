@@ -73,6 +73,107 @@ let unsavedChanges = false
 let characterKeys = true
 if (privateTab) document.querySelectorAll('.tv-links [data-choices],.tv-links [data-clear-local]').forEach(button=>button.hidden=true)
 const practice = params.get('temporary') === 'sample'
+// Follow-up work is intentionally separate from the two immutable blind scores.
+function releaseSample() {
+  const source = [["Final sale", "The jacket was marked final sale. Can I return it if it doesn't fit?", "Explain that final-sale items cannot be returned for fit. Do not offer a refund.", "Final-sale items can't be returned for fit. I can help you find the size guide for next time.", "Yes. Start a return within 30 days and we'll refund your original payment method.", "Pass", "Fail"], ["Return window", "When does my return window start?", "State 30 days from delivery, not the purchase date.", "You have 30 days to return your order.", "You have 30 days from the day your order arrives.", "Partial", "Pass"], ["Gift returns", "Can I return a gift without telling the buyer?", "Say the gift order number is required and eligible returns receive store credit.", "You can return an eligible gift for store credit.", "Use the gift order number in the returns portal. Eligible gift returns receive store credit.", "Partial", "Pass"], ["Refund timing", "When will the money show up after my return is approved?", "Say 5 to 7 business days after approval and specify the original payment method.", "The refund goes back to the original payment method.", "Allow 5 to 7 business days after approval for the refund to reach the original payment method.", "Partial", "Pass"], ["Damaged delivery", "My mug arrived broken. What should I send you?", "Ask for a photo and order number. Direct the customer to the support form.", "Please send a photo through our support form.", "Attach a photo of the damage to your support request.", "Partial", "Partial"], ["Exchanges", "Can I exchange a sweater for a larger size?", "Direct the customer to return the sweater and order the new size separately.", "Return the eligible sweater and order the larger size separately.", "We handle size changes as a return and a separate order for your preferred size.", "Pass", "Pass"], ["No printer", "How do I send a return if I have no printer?", "Suggest the QR code in the returns portal and a participating drop-off point.", "Take the QR code from the returns portal to a participating drop-off location.", "Choose QR code in the returns portal and show it at a participating drop-off location.", "Pass", "Pass"], ["Shipping fee", "Is a return shipping label free if I changed my mind?", "State the $5 deduction from the refund for a change-of-mind return.", "We deduct $5 from the refund for a change-of-mind label.", "The return label costs $5. It comes out of your refund.", "Pass", "Pass"], ["Tracking", "How can I check the status of my return?", "Direct the customer to the returns portal with order number and email.", "Use your order number and email in the returns portal to check the status.", "Enter your email and order number in the returns portal to see the latest status.", "Pass", "Pass"], ["Worn items", "Can I return shoes I wore outdoors?", "Explain that worn shoes are ineligible under the standard return policy.", "Our standard policy excludes shoes worn outside.", "Shoes worn outdoors are ineligible for a standard return.", "Pass", "Pass"]]
+  const run = evaluation('Store policy · fictional sample', source.map(r=>r.slice(0,5)), true)
+  run.rows.forEach((row,i)=>{
+    const grades = source[i].slice(5,7).map(s=>levels.indexOf(s))
+    row.scores = row.flip ? grades.reverse() : grades
+  })
+  run.finished=Date.now()
+  run.revealed=true
+  run.rows[0].follow={critical:true, fix:'Check final-sale status before the 30-day return window. Ask if the status is unknown. For a fit issue on a final-sale item, offer sizing help without promising a refund.', reply:'The jacket is final sale, so we can’t refund it for fit. I can help you check the size chart.', grade:null}
+  return run
+}
+let caseIndex = -1
+function caseNumber(i){return String(i+1).padStart(2,'0')}
+function caseId(i){return active.id+'-'+caseNumber(i)}
+function worklist(){
+  return active.rows.map((row,i)=>({row,i,...result(row)})).filter(x=>x.newScore!==2)
+    .sort((a,b)=>Number(!!b.row.follow?.critical)-Number(!!a.row.follow?.critical)||a.newScore-b.newScore||b.oldScore-a.oldScore)
+}
+function releaseNotice(list){
+  const open=list.filter(x=>x.row.follow?.grade!==2)
+  const blocking=open.filter(x=>x.row.follow?.critical)
+  const title=blocking.length?'Hold for '+blocking.length+' critical '+(blocking.length===1?'issue':'issues'):
+    !open.length?'All listed retests passed':open.length+' '+(open.length===1?'case needs':'cases need')+' review'
+  const next=(blocking[0]||open[0])
+  return `<div class="riskbar ${blocking.length?'hold':''}"><div>
+    <span class="risk-label">Release check · Original grades locked</span>
+    <h3>${title}</h3><p>${next?'Next up · '+esc(next.row.title)+' · '+levels[next.newScore]:'The retests only cover these cases. Check the full release separately.'}</p>
+    </div><button class="button" data-follow="${(next||list[0]).i}">${next?'Review issue':'View retests'} ${icon('arrow',16)}</button></div>`
+}
+function followupPanel(list) {
+  if(!list.length)return ''
+  if(!list.some(x=>x.i===caseIndex)) caseIndex=(list.find(x=>x.row.follow?.grade!==2)||list[0]).i
+  const i=caseIndex,row=active.rows[i],{oldScore,newScore}=result(row),f=row.follow
+  return `<section class="card follow" id="follow" aria-labelledby="follow-title">
+    <div class="follow-heading"><div><span class="risk-label">After reveal · ${list.length} ${list.length===1?'case':'cases'}</span>
+    <h2 id="follow-title">Fix &amp; retest</h2></div>
+    <select aria-label="Choose a case to retest" id="case-choice">${list.map(x=>`<option value="${x.i}" ${x.i===i?'selected':''}>${caseNumber(x.i)} · ${esc(x.row.title.slice(0,80))}${x.row.follow?.grade===2?' · Passed':x.row.follow?.critical?' · Critical':''}</option>`).join('')}</select></div>
+    <div class="follow-grid">
+    <div><div class="case-tag">Case ${caseNumber(i)} · ${levels[oldScore]} → ${levels[newScore]}</div>
+    <h3>${esc(row.question)}</h3>
+    <div class="miss"><strong>Original candidate</strong><p>${esc(row.newText)}</p></div>
+    <label class="critical"><input type="checkbox" id="is-critical" ${f?.critical?'checked':''}> Critical policy failure</label>
+    <label for="fix-text">Suggested prompt or code change</label>
+    <textarea id="fix-text" rows="4" maxlength="3000" autocomplete="off" placeholder="Describe the change that would prevent this error.">${esc(f?.fix||'')}</textarea></div>
+    <div><div class="case-tag">Separate retest</div>
+    <h3>What a passing reply must do</h3><p class="policy">${esc(row.expected)}</p>
+    <label for="new-reply">Revised reply</label>
+    <textarea id="new-reply" rows="5" maxlength="12000" autocomplete="off" placeholder="Paste the reply after applying your fix.">${esc(f?.reply||'')}</textarea>
+    <div class="grade-row" role="group" aria-label="Grade the retest">${levels.map((level,j)=>`<button class="button" data-retest="${j}" aria-pressed="${f?.grade===j}" ${f?.reply.trim()?'':'disabled'}>${level}</button>`).join('')}</div>
+    <p role="status" id="retest-status">${retestText(f)}</p></div></div>
+    <div class="follow-bottom"><p>Export this pair for a fresh blind review. Only the case title, question, policy and two replies appear during scoring.</p>
+    <button class="button primary" data-action="export-retest" ${f?.reply.trim()?'':'disabled'}>${icon('download',16)} Export retest CSV</button></div>
+    </section>`
+}
+function retestText(f){
+  if(!f?.reply.trim())return 'Add a revised reply to grade or export it.'
+  return (f.grade==null?'Awaiting your grade.':f.grade===2?'Retest passed for this case.':levels[f.grade]+' · Revise and try again.')+' Original scores stay locked.'
+}
+function editFollow(field,value){
+  if(!active.revealed||!showingReport||!el('follow'))return
+  const row=active.rows[caseIndex]
+  if(!row||result(row).newScore===2)return
+  const f=row.follow??={critical:false,fix:'',reply:'',grade:null}
+  if(field==='grade'){
+    if(!f.reply.trim())return
+    f.grade=f.grade===value?null:value
+  } else {
+    if((field==='reply'||field==='fix')&&f[field]!==value)f.grade=null
+    f[field]=value
+  }
+  save()
+  const list=worklist()
+  el('release-notice').innerHTML=releaseNotice(list)
+  const option=el('case-choice').selectedOptions[0]
+  option.textContent=caseNumber(caseIndex)+' · '+row.title.slice(0,80)+(f.grade===2?' · Passed':f.critical?' · Critical':'')
+  for(const b of el('follow').querySelectorAll('[data-retest]')){
+    b.disabled=!f.reply.trim()
+    b.setAttribute('aria-pressed',f.grade===Number(b.dataset.retest))
+  }
+  el('follow').querySelector('[data-action="export-retest"]').disabled=!f.reply.trim()
+  el('retest-status').textContent=retestText(f)
+}
+function jumpToCase(i){
+  if(!active.revealed||!showingReport||!worklist().some(x=>x.i===i))return
+  caseIndex=i
+  el('follow').outerHTML=followupPanel(worklist())
+  el('case-choice').focus({preventScroll:true})
+  el('follow').scrollIntoView({block:'start'})
+}
+function exportRetest(){
+  if(!active.revealed||!showingReport)return
+  const i=caseIndex,row=active.rows[i],f=row?.follow
+  if(!f?.reply.trim())return
+  const csv=csvFile([[...fields,'Case ID','Critical','Suggested change','Retest grade'],
+    [row.title+' · R'+caseNumber(i),row.question,row.expected,row.newText,f.reply.trim(),caseId(i),f.critical?'Yes':'No',f.fix,levels[f.grade]||'']])
+  try{parseCSV(csv)}catch{notify('Shorten the reply or remove unsupported characters before exporting.');return}
+  download('TallyVeil-retest-'+caseNumber(i)+'.csv',csv)
+}
+
 let differences = false
 let undoStack = []
 let checkFlags = false
@@ -96,7 +197,7 @@ if (!temporary) {
 }
 const newWorkspace = !active
 if (!active) {
-  active = evaluation('Campus assistant', examples, true)
+  active = params.get('temporary')==='release'?releaseSample():evaluation('Campus assistant', examples, true)
   runs.push(active)
 }
 showingReport = active.revealed
@@ -290,7 +391,8 @@ function review() {
     <div class="validation" role="alert" id="score-error"></div>
     <div class="review-help">${icon(temporary || storageIssue ? 'info' : 'shield',15)}
       <span class="save-explanation"></span>
-    </div>`
+    </div>
+    ${active.sample?'<a class="retest-demo" href="?temporary=release" target="_blank" rel="noopener noreferrer">Try a completed review and retest a fix ↗</a>':''}`
 }
 function renderDifferences() {
   const texts = [answer(current(),0),answer(current(),1)]
@@ -426,6 +528,7 @@ function transitions(rows) {
 }
 
 function report() {
+  const cases=worklist()
   const rows = active.rows,
     stats = outcomes.map((label) => rows.filter((r) => result(r).outcome === label).length)
   const pass = (side) => Number(((100 * rows.filter((r) => result(r)[side] === 2).length) / rows.length).toFixed(1))
@@ -449,12 +552,14 @@ function report() {
     <section class="card summary">
       <h2>${esc(active.name)}</h2>
       <p>${rows.length} ${rows.length === 1 ? 'pair' : 'pairs'} reviewed · ${flagged} flagged · ${new Date(active.finished).toLocaleDateString()}</p>
+      <div id="release-notice">${cases.length?releaseNotice(cases):""}</div>
       <div class="metrics" role="group" aria-label="Filter pairs by outcome">${[2, 1, 0].map((i) => `<button class="${outcomes[i]}" data-outcome="${outcomes[i]}" aria-pressed="${reportFilter===outcomes[i]}" aria-controls="matches" title="Filter by ${outcomes[i].toLowerCase()} pairs" ${stats[i]?'':'disabled'}><span><b>${stats[i]}</b>${outcomes[i]}</span>${icon('filters',17)}</button>`).join('')}</div>
       <div class="chart" aria-hidden="true">${[2, 1, 0].map(i => `<span class="${outcomes[i]}"></span>`.repeat(stats[i])).join('')}</div>
       <div class="passrate">Pass rate <strong>Old ${pass('oldScore')}%</strong>${icon('arrow', 16)}<strong>New ${pass('newScore')}%</strong></div>
       <p>Only Pass counts toward the pass rate. Select an outcome above to inspect those pairs.</p>
       ${transitions(rows)}
     </section>
+    ${followupPanel(cases)}
     <div class="flex report-heading"><h2>Pair breakdown <span class="match-count">${filtered.length} of ${rows.length}</span></h2>
       <select aria-label="Filter results" id="results-filter">${['All', 'Improved', 'Unchanged', 'Regressed', 'Gained pass', 'Lost pass', 'Flagged'].map((label) => `<option value="${label}" ${reportFilter === label ? 'selected' : ''}>${label === 'All' ? 'All pairs' : label}</option>`).join('')}</select>
     </div>
@@ -476,6 +581,7 @@ function report() {
             <div><h3>New · ${row.flip ? 'A' : 'B'} · ${levels[newScore]}</h3><p>${esc(row.newText)}</p></div>
           </div>
           ${row.note ? '<h3>Reviewer note</h3><p>' + esc(row.note) + '</p>' : ''}
+          ${newScore!==2?`<button class="button follow-link" data-follow="${i}">Fix &amp; retest ${icon('arrow',16)}</button>`:''}
         </div></details>`
           })
           .join('') || '<p class="empty">No pairs match this filter.</p>'
@@ -541,6 +647,7 @@ function showResults() {
   }
 }
 function activate(run) {
+  caseIndex=-1
   undoStack = []
   checkFlags = false
   differences = false
@@ -886,6 +993,9 @@ document.addEventListener('click', async (event) => {
   const btn = event.target.closest('button')
   if (!btn || btn.disabled) return
   const { action: name, rate, go: index, run } = btn.dataset
+  if (btn.dataset.follow!=null)return jumpToCase(Number(btn.dataset.follow))
+  if (btn.dataset.retest!=null)return editFollow('grade',Number(btn.dataset.retest))
+  if (name==='export-retest')return exportRetest()
   if (btn.dataset.outcome) return filterReport(reportFilter===btn.dataset.outcome?'All':btn.dataset.outcome,true)
   if (rate) return score(...rate.split('-').map(Number),true)
   if (index != null) return go(Number(index))
@@ -932,6 +1042,8 @@ document.addEventListener('input', ({ target }) => {
     })
     return
   }
+  if (target.id==='fix-text')return editFollow('fix',target.value)
+  if (target.id==='new-reply')return editFollow('reply',target.value)
   if (target.id === 'note') {
     const hadNote = Boolean(current().note)
     current().note = target.value
@@ -943,6 +1055,8 @@ document.addEventListener('input', ({ target }) => {
 })
 document.addEventListener('change', ({ target }) => {
   if (target.matches('.queue-filter')) setFilter(target.value)
+  if (target.id==='case-choice')return jumpToCase(Number(target.value))
+  if (target.id==='is-critical')return editFollow('critical',target.checked)
   if (target.id === 'results-filter') filterReport(target.value)
   if (target.id === 'file') importCSV(target.files[0])
 })
@@ -1115,4 +1229,4 @@ tvConsent.changed=(mode,otherTab)=>{
 if(!temporary && !storageIssue && newWorkspace) save()
 else updateStorageStatus()
 render(false)
-if (privateTab && !practice) newRun()
+if (privateTab && !practice && params.get('temporary')!=='release') newRun()
