@@ -279,6 +279,24 @@ function breakdown(rows) {
           delta: rows.length ? 100 * (gained-lost) / rows.length : null}
 }
 
+// Exact, two-sided conditional test for changes across the pass boundary.
+// The input limit of 250 pairs keeps the binomial recurrence in range.
+function pairedEvidence(rows) {
+  const {gained, lost, size} = breakdown(rows)
+  if (!size || size > 250) throw Error('Use 1 to 250 scored pairs.')
+  const n = gained + lost
+  let term = 2 ** -n, tail = term
+  for (let k = 1; k <= Math.min(gained, lost); k++) {
+    term *= (n - k + 1) / k
+    tail += term
+  }
+  const fixed = breakdown(rows.filter(row => !row.flagged))
+  const disputed = size - fixed.size
+  const net = fixed.gained - fixed.lost
+  return {changed:n, p:n ? Math.min(1,2*tail) : null, disputed,
+    low:100*(net-disputed)/size, high:100*(net+disputed)/size}
+}
+
 // Return original text segments and a flag for changed words. Trim shared ends
 // before allocating the comparison table. For very long answers, compare lines
 // and finally just the shared ends, keeping memory bounded for large CSVs.
@@ -326,5 +344,5 @@ function wordChanges(left, right) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = {breakdown, transition, parseCSV, csvFile, reportCSV, evaluation, examples, readWorkspace, wordChanges}
+  module.exports = {pairedEvidence, breakdown, transition, parseCSV, csvFile, reportCSV, evaluation, examples, readWorkspace, wordChanges}
 }

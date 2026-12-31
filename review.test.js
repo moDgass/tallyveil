@@ -27,3 +27,26 @@ test('quoted fields and formula prefixes',()=>{
   assert.throws(()=>parseCSV('bad header\n1,2'))
   assert.throws(()=>parseCSV('Question,"Expected'))
 })
+
+const {pairedEvidence} = require('./data')
+test('paired evidence uses only the discordant passes and treats either direction alike',()=>{
+  const gains=Array.from({length:6},(_,i)=>pair(1,2,i%2===0))
+  const same=pair(0,1)
+  assert.equal(pairedEvidence([...gains,same]).p,.03125)
+  assert.equal(pairedEvidence(gains.map(()=>pair(2,1))).p,.03125)
+  assert.equal(pairedEvidence([...gains,pair(2,0)]).p,.125)
+  assert.equal(pairedEvidence([same]).p,null)
+  assert.equal(pairedEvidence([pair(2,0),pair(0,2)]).p,1)
+  assert.ok(pairedEvidence(Array(250).fill(pair(2,0))).p>0)
+  assert.throws(()=>pairedEvidence([]))
+  assert.throws(()=>pairedEvidence([pair(null,2)]))
+})
+test('flagged grades change the extreme range without editing the original scores',()=>{
+  const rows=[pair(0,2),pair(0,0),{...pair(0,1),flagged:true},pair(2,2)]
+  const before=JSON.stringify(rows)
+  const result=pairedEvidence(rows)
+  assert.deepEqual([result.low,result.high,result.disputed],[0,50,1])
+  assert.equal(JSON.stringify(rows),before)
+  const uncertain=pairedEvidence(rows.map(r=>({...r,flagged:true})))
+  assert.deepEqual([uncertain.low,uncertain.high],[-100,100])
+})

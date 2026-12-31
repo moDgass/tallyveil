@@ -47,3 +47,8 @@ The transition table shows every score change, with the original score on each r
 
 The sample is for trying the workflow. Generalizing to a deployment requires representative questions and a consistent scoring rubric. Run the offline tests with `node --test` on Node 22+.
 
+### How much do disputed grades matter?
+
+After revealing the scores, **Where scores moved** shows how the result changes if every flagged question could become either a gained or lost pass. The denominator stays fixed. In a review of 20 questions, one disputed pair with three net gains among the remaining 19 gives a range of +10 to +20 percentage points. The original scores stay locked.
+
+**How strong is the paired evidence?** uses the two-sided exact McNemar test. Conditional on the number of pairs that cross the pass threshold, the null model assigns equal probability to either direction. Pairs with no crossing contribute to the overall pass rates but stay out of this test. A review with zero crossings has no test result. Interpret the value cautiously for related questions or a convenience sample.

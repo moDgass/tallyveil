@@ -517,9 +517,23 @@ function transitions(rows) {
   const sensitivity = all.size === clean.size ? '' :
     clean.size ? ' Without flagged pairs, the change is ' + pointChange(clean.delta) + ' across ' + clean.size + ' pairs.' :
     ' All pairs are flagged.'
+  const evidence=pairedEvidence(rows)
+  const tail=evidence.p===null?'No pair changed pass status.':
+    evidence.changed+' '+(evidence.changed===1?'pair changed':'pairs changed')+
+    ' pass status. Two-sided exact McNemar p '+(evidence.p<.001?'&lt; 0.001':'= '+evidence.p.toFixed(3))+'.'
+  const range=evidence.disputed?
+    '<p><strong>What if flagged grades change?</strong> Keeping every question, the pass-rate change could range from '+
+    pointChange(evidence.low)+' to '+pointChange(evidence.high)+'. This allows each flagged pair to become a gain or a loss.</p>':''
   return `<div class="transitions">
     <h3>Where scores moved</h3>
     <p>${all.gained} gained a pass · ${all.lost} lost a pass · ${pointChange(all.delta)} overall.${sensitivity}</p>
+    ${range}
+    <details><summary>How strong is the paired evidence?</summary>
+      <p>${tail}</p>
+      <p>The test asks whether gains and losses among changed pairs are equally likely.
+      It assumes independent questions. Related prompts or a hand-picked set can distort that interpretation.
+      Check critical failures separately, even when the pass rate improves.</p>
+    </details>
     <table><caption>Counts by old and new score · pp means percentage points</caption>
       <thead><tr><th scope="col">Old ↓ / New →</th>${levels.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead>
       <tbody>${all.counts.map((counts,i)=>`<tr><th scope="row">${levels[i]}</th>${counts.map((n,j)=>
